@@ -11,7 +11,12 @@
 
 import type { Nsid as AtcuteNsid } from "@atcute/lexicons/syntax";
 import {
+	AccountPermission,
+	BlobPermission,
+	IdentityPermission,
 	IncludeScope,
+	RepoPermission,
+	RpcPermission,
 	isAtprotoOauthScope,
 	ScopeMissingError,
 	ScopePermissionsTransition,
@@ -225,7 +230,8 @@ export async function expandScope(
 			);
 		} catch (err) {
 			throw new ScopeParseError(
-				`Failed to resolve permission set ${include.nsid}: ${err instanceof Error ? err.message : String(err)
+				`Failed to resolve permission set ${include.nsid}: ${
+					err instanceof Error ? err.message : String(err)
 				}`,
 				token,
 			);

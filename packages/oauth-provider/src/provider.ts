@@ -621,7 +621,9 @@ export class ATProtoOAuthProvider {
 					requestedScope,
 					this.permissionSetResolver,
 				);
-				scope = parseScope(scope, { allowSpaceScopes: this.spacesEnabled });
+				scope = parseScope(expandedScope, {
+					allowSpaceScopes: this.spacesEnabled,
+				});
 			} catch (e) {
 				if (e instanceof ScopeParseError) {
 					const errorUrl = new URL(redirectUri);
@@ -1287,7 +1289,9 @@ export class ATProtoOAuthProvider {
 					requestedScope,
 					this.permissionSetResolver,
 				);
-				scope = parseScope(expandedScope, { allowSpaceScopes: this.spacesEnabled });
+				scope = parseScope(expandedScope, {
+					allowSpaceScopes: this.spacesEnabled,
+				});
 			}
 		} catch (e) {
 			if (e instanceof ScopeParseError) {
