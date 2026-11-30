@@ -414,6 +414,16 @@ move to a new one (the update loop from the space-conformance spec, #228):
   steps itself, then validates `defs.main` against the local shape —
   full proof verification, tolerant parse. Remove once upstream
   lexicon-doc learns the `space` def type.
+- A `space:` scope that names no collections takes its writes from the
+  type's declaration (`collections`), applied at grant time. If it asks
+  for writes and the declaration can't be resolved, `finalizeSpaceScopes`
+  throws and the authorization fails with `invalid_scope`, as an
+  unresolvable `include:` does. It used to be granted without
+  collections, which allows no writes; the failure above left every such
+  grant without them until #239. The reference refuses too
+  ("Unable to retrieve space declarations"), and also when the scope
+  names its collections or only reads; Cirrus doesn't, since those grants
+  don't depend on the declaration. The consent screen still only warns.
 - Deleted spaces read as `SpaceNotFound`, never-written spaces as
   `RepoNotFound`; `authorizeSpaceSync` alone answers `SpaceDeleted`
   (tombstone retained in the space DO).

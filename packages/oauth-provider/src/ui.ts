@@ -225,8 +225,9 @@ export interface PermissionSetBundle {
 /**
  * Display metadata for a `space:` scope in the consent UI. The space type's
  * lexicon declaration supplies the human `name`; a failed resolution falls
- * back to the raw NSID with a warning (unlike permission-set bundles, the
- * scope string itself fully describes the grant, so consent stays possible).
+ * back to the raw NSID with a warning, so consent stays possible. A scope
+ * that names no collections and asks for writes still needs the declaration,
+ * and is refused when the code is issued.
  */
 export interface SpaceScopeInfo {
 	/** The space type NSID, or `*` for a wildcard grant. */

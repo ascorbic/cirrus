@@ -257,9 +257,10 @@ export interface FinalizeSpaceScopesOptions {
 	/**
 	 * Resolve a space type NSID to its lexicon space declaration's
 	 * `collections` list, used as the default write collections when the
-	 * grant names none. Absent or failing resolution leaves the scope
-	 * without default collections (reads unaffected, writes constrained to
-	 * the explicitly requested collections).
+	 * grant names none. Return null when the NSID is not a space declaration.
+	 * When it is absent, the scope is left without default collections. When
+	 * it throws or returns null for a grant that names no collections but asks
+	 * for writes, {@link finalizeSpaceScopes} throws a ScopeParseError.
 	 */
 	resolveSpaceCollections?: (
 		nsid: string,
@@ -273,7 +274,9 @@ export interface FinalizeSpaceScopesOptions {
  * - `authority=self` is resolved to the authenticated user's DID, so a
  *   stored grant never contains `self`.
  * - A grant with no explicit collections inherits the space type
- *   declaration's `collections` as its default write set.
+ *   declaration's `collections` as its default write set. If it asks for
+ *   writes and the declaration can't be resolved, this throws a
+ *   ScopeParseError rather than grant a scope with nothing writable.
  *
  * Call at code-issuance time, after `include:` expansion and before the
  * scope is stored.
@@ -303,19 +306,29 @@ export async function finalizeSpaceScopes(
 			perm.spaceType !== "*" &&
 			resolveSpaceCollections
 		) {
+			let collections: readonly string[] | null = null;
+			let failure = "not a space type declaration";
 			try {
-				const collections = await resolveSpaceCollections(perm.spaceType);
-				if (collections && collections.length > 0) {
-					perm = perm.withDefaultCollections(
-						collections as readonly (
-							| "*"
-							| `${string}.${string}.${string}`
-						)[],
-					);
-				}
-			} catch {
-				// Leave the scope without default collections; the grant still
-				// covers reads and any explicitly requested collections.
+				collections = await resolveSpaceCollections(perm.spaceType);
+			} catch (err) {
+				failure = err instanceof Error ? err.message : String(err);
+			}
+			if (collections && collections.length > 0) {
+				perm = perm.withDefaultCollections(
+					collections as readonly ("*" | `${string}.${string}.${string}`)[],
+				);
+			} else if (
+				!collections &&
+				perm.action.some((a) => a !== "read" && a !== "read_self")
+			) {
+				// Without the declaration's collections the grant would allow no
+				// writes at all, which is less than the user consented to and
+				// leaves the app signed in but unable to write. A scope asking
+				// only to read doesn't need them.
+				throw new ScopeParseError(
+					`Failed to resolve space type ${perm.spaceType} for its default collections: ${failure}`,
+					token,
+				);
 			}
 		}
 
