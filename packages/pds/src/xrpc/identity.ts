@@ -83,6 +83,53 @@ export function getHandle(
 }
 
 /**
+ * Resolve a handle to a DID: the account's own handle directly, any other
+ * by DNS TXT, then /.well-known/atproto-did. Resolving here rather than at
+ * the AppView means OAuth sessions need no rpc: scope for it, as on the
+ * reference PDS.
+ *
+ * Endpoint: GET com.atproto.identity.resolveHandle
+ */
+export async function resolveHandle(
+	c: Context<{ Bindings: PDSEnv }>,
+	accountDO: DurableObjectStub<AccountDurableObject>,
+): Promise<Response> {
+	const param = c.req.query("handle");
+	if (!param) {
+		return c.json(
+			{
+				error: "InvalidRequest",
+				message: "Missing required parameter: handle",
+			},
+			400,
+		);
+	}
+
+	const handle = param.toLowerCase();
+	if (!isHandle(handle)) {
+		return c.json(
+			{ error: "InvalidHandle", message: `Invalid handle: ${handle}` },
+			400,
+		);
+	}
+
+	if (handle === (await getHandle(c.env, accountDO)).toLowerCase()) {
+		return c.json({ did: c.env.DID });
+	}
+
+	const did = await handleResolver
+		.resolve(handle, { signal: AbortSignal.timeout(3000) })
+		.catch(() => null);
+	if (!did) {
+		return c.json(
+			{ error: "InvalidRequest", message: "Unable to resolve handle" },
+			400,
+		);
+	}
+	return c.json({ did });
+}
+
+/**
  * Build the DID document for the local account.
  *
  * Served by /.well-known/did.json.
