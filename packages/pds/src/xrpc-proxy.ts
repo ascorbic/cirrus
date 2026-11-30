@@ -196,7 +196,7 @@ export async function handleXrpcProxy(
 		// audience we're about to vouch for — otherwise a token granted for
 		// one method could be replayed against another via the proxy.
 		try {
-			const provider = getProvider(c.env);
+			using provider = getProvider(c.env);
 			const tokenData = await provider.verifyAccessToken(c.req.raw);
 			if (tokenData) {
 				// Scope is asserted against the routing audience (where the client

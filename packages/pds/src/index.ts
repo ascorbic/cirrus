@@ -22,6 +22,7 @@ import * as repo from "./xrpc/repo";
 import * as server from "./xrpc/server";
 import * as identity from "./xrpc/identity";
 import * as passkey from "./passkey";
+import { disposable } from "./rpc";
 import {
 	renderPasskeyRegistrationPage,
 	renderPasskeyErrorPage,
@@ -402,13 +403,15 @@ app.get(
 // Actor preferences
 app.get("/xrpc/app.bsky.actor.getPreferences", requireAuth, async (c) => {
 	const accountDO = getAccountDO(c.env);
-	const preferences = await accountDO.account().getPreferences();
+	using accountFacet = disposable(accountDO.account());
+	const preferences = await accountFacet.getPreferences();
 	return c.json({ preferences });
 });
 app.post("/xrpc/app.bsky.actor.putPreferences", requireAuth, async (c) => {
 	const body = await c.req.json<{ preferences: unknown[] }>();
 	const accountDO = getAccountDO(c.env);
-	await accountDO.account().putPreferences(body.preferences);
+	using accountFacet = disposable(accountDO.account());
+	await accountFacet.putPreferences(body.preferences);
 	return c.json({});
 });
 
@@ -433,7 +436,8 @@ app.post(
 	async (c) => {
 		const accountDO = getAccountDO(c.env);
 		const handle = await identity.getHandle(c.env, accountDO);
-		const result = await accountDO.repo().emitIdentityEvent(handle);
+		using repoFacet = disposable(accountDO.repo());
+		const result = await repoFacet.emitIdentityEvent(handle);
 		return c.json(result);
 	},
 );
@@ -584,7 +588,10 @@ if (env.SPACES_ENABLED === "true") {
 				env,
 				didResolver,
 				getKeypair,
-				isAccountActive: () => getAccountDO(env).repo().getActive(),
+				isAccountActive: async () => {
+					using repoFacet = disposable(getAccountDO(env).repo());
+					return await repoFacet.getActive();
+				},
 			}),
 		);
 	} else {
@@ -604,7 +611,10 @@ if (env.SPACES && env.SPACES_INDEX) {
 			env,
 			didResolver,
 			getKeypair,
-			isAccountActive: () => getAccountDO(env).repo().getActive(),
+			isAccountActive: async () => {
+				using repoFacet = disposable(getAccountDO(env).repo());
+				return await repoFacet.getActive();
+			},
 		}),
 	);
 }
@@ -613,7 +623,8 @@ if (env.SPACES && env.SPACES_INDEX) {
 // to the feed generator, so it needs special handling ahead of the catch-all.
 app.get("/xrpc/app.bsky.feed.getFeed", (c) =>
 	handleGetFeedProxy(c, didResolver, getKeypair, async (collection, rkey) => {
-		const result = await getAccountDO(c.env).repo().getRecord(collection, rkey);
+		using repoFacet = disposable(getAccountDO(c.env).repo());
+		const result = await repoFacet.getRecord(collection, rkey);
 		return result?.record;
 	}),
 );

@@ -114,6 +114,7 @@ The PDS package TypeScript configuration:
 - **RPC Types**: Return types must use `Rpc.Serializable<T>` for proper type inference
 - **Error Handling**: Let errors propagate naturally, create fresh DO stubs per request
 - **Initialization**: Use lazy initialization with `blockConcurrencyWhile` for storage and repo setup
+- **Facet stubs**: Each call to `repo()`, `account()` or `authStore()` hands the Worker a new stub. Hold it with `using repoFacet = disposable(accountDO.repo())` (`src/rpc.ts`), which keeps calls on it pipelined and releases the stub when the scope ends; workerd warns about stubs it garbage collects undisposed. `await` calls inside the scope (`return await`, not `return`). Hold `getProvider()` the same way: `using provider = getProvider(env)`
 
 ### Environment Variables
 

@@ -15,6 +15,7 @@ import { buildScopeChecker, requireScope } from "../middleware/auth.js";
 import { pokeRelaysIfUnheard } from "../relay.js";
 import { promoteUploadedSpaceBlob } from "../spaces.js";
 import { getHandle } from "./identity.js";
+import { disposable } from "../rpc.js";
 
 /**
  * Promote any staged blobs referenced by the given records to their public
@@ -152,7 +153,8 @@ export async function describeRepo(
 		);
 	}
 
-	const data = await accountDO.repo().describeRepo();
+	using repoFacet = disposable(accountDO.repo());
+	const data = await repoFacet.describeRepo();
 	const handle = await getHandle(c.env, accountDO);
 
 	return c.json({
@@ -212,7 +214,8 @@ export async function getRecord(
 		);
 	}
 
-	const result = await accountDO.repo().getRecord(collection, rkey);
+	using repoFacet = disposable(accountDO.repo());
+	const result = await repoFacet.getRecord(collection, rkey);
 
 	if (!result) {
 		return c.json(
@@ -275,7 +278,8 @@ export async function listRecords(
 	);
 	const reverse = reverseStr === "true";
 
-	const result = await accountDO.repo().listRecords(collection, {
+	using repoFacet = disposable(accountDO.repo());
+	const result = await repoFacet.listRecords(collection, {
 		limit,
 		cursor: cursor || undefined,
 		reverse,
@@ -351,9 +355,13 @@ export async function createRecord(
 	await promoteRecordBlobs(c, [validated.record]);
 
 	try {
-		const result = await accountDO
-			.repo()
-			.createRecord(collection, rkey, validated.record, validated.status);
+		using repoFacet = disposable(accountDO.repo());
+		const result = await repoFacet.createRecord(
+			collection,
+			rkey,
+			validated.record,
+			validated.status,
+		);
 		pokeRelaysIfUnheard(c.env, accountDO);
 		return c.json(result);
 	} catch (err) {
@@ -399,7 +407,8 @@ export async function deleteRecord(
 	if (scopeError) return scopeError;
 
 	try {
-		const result = await accountDO.repo().deleteRecord(collection, rkey);
+		using repoFacet = disposable(accountDO.repo());
+		const result = await repoFacet.deleteRecord(collection, rkey);
 
 		if (result) pokeRelaysIfUnheard(c.env, accountDO);
 		return c.json(result ?? {});
@@ -465,9 +474,13 @@ export async function putRecord(
 	await promoteRecordBlobs(c, [validated.record]);
 
 	try {
-		const result = await accountDO
-			.repo()
-			.putRecord(collection, rkey, validated.record, validated.status);
+		using repoFacet = disposable(accountDO.repo());
+		const result = await repoFacet.putRecord(
+			collection,
+			rkey,
+			validated.record,
+			validated.status,
+		);
 		pokeRelaysIfUnheard(c.env, accountDO);
 		return c.json(result);
 	} catch (err) {
@@ -625,7 +638,8 @@ export async function applyWrites(
 	);
 
 	try {
-		const result = await accountDO.repo().applyWrites(preparedWrites);
+		using repoFacet = disposable(accountDO.repo());
+		const result = await repoFacet.applyWrites(preparedWrites);
 		pokeRelaysIfUnheard(c.env, accountDO);
 		return c.json(result);
 	} catch (err) {
@@ -712,9 +726,12 @@ export async function uploadBlob(
 	// whether the CID is referenced and we promote here in that case.
 	const blobStore = new BlobStore(c.env.BLOBS, c.env.DID);
 	const blobRef = await blobStore.putBlob(bytes, contentType);
-	const { referenced } = await accountDO
-		.repo()
-		.trackBlob(blobRef.ref.$link, blobRef.size, blobRef.mimeType);
+	using repoFacet = disposable(accountDO.repo());
+	const { referenced } = await repoFacet.trackBlob(
+		blobRef.ref.$link,
+		blobRef.size,
+		blobRef.mimeType,
+	);
 	if (referenced) {
 		await blobStore.promoteBlob(blobRef.ref.$link);
 	}
@@ -768,7 +785,8 @@ export async function importRepo(
 	}
 
 	try {
-		const result = await accountDO.repo().importRepo(carBytes);
+		using repoFacet = disposable(accountDO.repo());
+		const result = await repoFacet.importRepo(carBytes);
 		return c.json(result);
 	} catch (err) {
 		if (err instanceof Error) {
@@ -822,9 +840,8 @@ export async function listMissingBlobs(
 
 	const limit = limitStr ? Math.min(Number.parseInt(limitStr, 10), 500) : 500;
 
-	const result = await accountDO
-		.repo()
-		.listMissingBlobs(limit, cursor || undefined);
+	using repoFacet = disposable(accountDO.repo());
+	const result = await repoFacet.listMissingBlobs(limit, cursor || undefined);
 
 	return c.json(result);
 }

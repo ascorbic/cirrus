@@ -21,6 +21,7 @@ import {
 } from "@atcute/identity-resolver";
 import { isHandle } from "@atcute/lexicons/syntax";
 import type { AccountDurableObject } from "../account-do";
+import { disposable } from "../rpc";
 import type { AuthedAppEnv, PDSEnv } from "../types";
 import { requireIdentityControl, requireScope } from "../middleware/auth";
 import {
@@ -75,11 +76,12 @@ const handleResolver = new CompositeHandleResolver({
  * Get the account's current handle: the one set by updateHandle, or the
  * HANDLE var if it has not been changed.
  */
-export function getHandle(
+export async function getHandle(
 	env: PDSEnv,
 	accountDO: DurableObjectStub<AccountDurableObject>,
 ): Promise<string> {
-	return accountDO.account().getHandle(env.HANDLE);
+	using accountFacet = disposable(accountDO.account());
+	return await accountFacet.getHandle(env.HANDLE);
 }
 
 /**
@@ -403,8 +405,10 @@ export async function updateHandle(
 		if (error) return error;
 	}
 
-	await accountDO.account().setHandle(handle, c.env.HANDLE);
-	await accountDO.repo().emitIdentityEvent(handle);
+	using accountFacet = disposable(accountDO.account());
+	await accountFacet.setHandle(handle, c.env.HANDLE);
+	using repoFacet = disposable(accountDO.repo());
+	await repoFacet.emitIdentityEvent(handle);
 
 	return new Response(null, { status: 200 });
 }

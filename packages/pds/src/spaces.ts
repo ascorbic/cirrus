@@ -283,7 +283,7 @@ export function createSpacesApp(deps: SpacesAppDeps): Hono {
 		}
 
 		if (auth.startsWith("DPoP ")) {
-			const provider = getProvider(env);
+			using provider = getProvider(env);
 			const tokenData = await provider.verifyAccessToken(c.req.raw);
 			if (!tokenData) {
 				return c.json(

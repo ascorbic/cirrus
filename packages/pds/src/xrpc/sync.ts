@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { isDid, isNsid, isRecordKey } from "@atcute/lexicons/syntax";
 import type { AccountDurableObject } from "../account-do.js";
+import { disposable } from "../rpc.js";
 import type { AppEnv } from "../types.js";
 import { detectContentType } from "../format.js";
 
@@ -78,9 +79,10 @@ export async function getRepoStatus(
 		);
 	}
 
+	using repoFacet = disposable(accountDO.repo());
 	const [data, active] = await Promise.all([
-		accountDO.repo().getStatus(),
-		accountDO.repo().getActive(),
+		repoFacet.getStatus(),
+		repoFacet.getActive(),
 	]);
 
 	if (active) {
@@ -103,7 +105,8 @@ export async function listRepos(
 	accountDO: DurableObjectStub<AccountDurableObject>,
 ): Promise<Response> {
 	// Single-user PDS - just return our one repo
-	const data = await accountDO.repo().getStatus();
+	using repoFacet = disposable(accountDO.repo());
+	const data = await repoFacet.getStatus();
 
 	return c.json({
 		repos: [
@@ -151,9 +154,10 @@ export async function getLatestCommit(
 		);
 	}
 
+	using repoFacet = disposable(accountDO.repo());
 	const [data, active] = await Promise.all([
-		accountDO.repo().getStatus(),
-		accountDO.repo().getActive(),
+		repoFacet.getStatus(),
+		repoFacet.getActive(),
 	]);
 
 	if (!active) {
@@ -276,7 +280,8 @@ export async function getBlocks(
 		);
 	}
 
-	const carBytes = await accountDO.repo().getBlocks(cidsParam);
+	using repoFacet = disposable(accountDO.repo());
+	const carBytes = await repoFacet.getBlocks(cidsParam);
 
 	return new Response(carBytes, {
 		status: 200,
@@ -460,7 +465,8 @@ export async function getRecord(
 	}
 
 	try {
-		const carBytes = await accountDO.repo().getRecordProof(collection, rkey);
+		using repoFacet = disposable(accountDO.repo());
+		const carBytes = await repoFacet.getRecordProof(collection, rkey);
 
 		return new Response(carBytes, {
 			status: 200,
