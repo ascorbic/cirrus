@@ -780,6 +780,97 @@ describe("XRPC Endpoints", () => {
 		});
 	});
 
+	describe("putRecord OAuth scopes", () => {
+		/**
+		 * putRecord with an OAuth token granted `scope`, to a fresh rkey, so a
+		 * successful call creates the record.
+		 */
+		async function putRecordWithScope(scope: string) {
+			const accessToken = `put-record-${crypto.randomUUID()}`;
+			const requestUrl = "http://pds.test/xrpc/com.atproto.repo.putRecord";
+			const { dpopProof, dpopJkt } = await createValidDpopProof({
+				accessToken,
+				method: "POST",
+				url: requestUrl,
+			});
+			const now = Date.now();
+			await (
+				await env.ACCOUNT.get(env.ACCOUNT.idFromName("account")).authStore()
+			).saveTokens({
+				accessToken,
+				refreshToken: `refresh-${accessToken}`,
+				clientId: "did:web:app.example",
+				sub: env.DID,
+				scope,
+				dpopJkt,
+				issuedAt: now,
+				accessExpiresAt: now + 60 * 60 * 1000,
+				refreshExpiresAt: now + 30 * 24 * 60 * 60 * 1000,
+				revoked: false,
+			});
+
+			const rkey = genTid();
+			const response = await worker.fetch(
+				new Request(requestUrl, {
+					method: "POST",
+					headers: {
+						"Content-Type": "application/json",
+						Authorization: `DPoP ${accessToken}`,
+						DPoP: dpopProof,
+					},
+					body: JSON.stringify({
+						repo: env.DID,
+						collection: "app.bsky.feed.post",
+						rkey,
+						record: {
+							$type: "app.bsky.feed.post",
+							text: "put",
+							createdAt: new Date().toISOString(),
+						},
+					}),
+				}),
+				env,
+			);
+			const stored = await worker.fetch(
+				new Request(
+					`http://pds.test/xrpc/com.atproto.repo.getRecord?repo=${env.DID}&collection=app.bsky.feed.post&rkey=${rkey}`,
+				),
+				env,
+			);
+			return { response, created: stored.status === 200 };
+		}
+
+		// putRecord creates the record when the rkey is new, so a token limited
+		// to updates must not be able to use it to create records. The
+		// reference PDS asserts both actions for every OAuth putRecord.
+		it("refuses a token granted only update, without creating the record", async () => {
+			const { response, created } = await putRecordWithScope(
+				"atproto repo:app.bsky.feed.post?action=update",
+			);
+			expect(response.status).toBe(403);
+			expect(await response.json()).toMatchObject({
+				error: "InsufficientScope",
+			});
+			expect(created).toBe(false);
+		});
+
+		it("refuses a token granted only create", async () => {
+			const { response, created } = await putRecordWithScope(
+				"atproto repo:app.bsky.feed.post?action=create",
+			);
+			expect(response.status).toBe(403);
+			expect(created).toBe(false);
+		});
+
+		it("accepts a token granted create and update", async () => {
+			const { response, created } = await putRecordWithScope(
+				"atproto repo:app.bsky.feed.post?action=create&action=update",
+			);
+			expect(response.status).toBe(200);
+			expect(created).toBe(true);
+		});
+	});
+
 	describe("Concurrency", () => {
 		it("should handle concurrent createRecord calls", async () => {
 			const promises = [];

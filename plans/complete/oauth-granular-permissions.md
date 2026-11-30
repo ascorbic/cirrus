@@ -71,7 +71,7 @@ Smallest shippable step. Bluesky shipped granular scopes before permission sets,
    - `packages/pds/src/xrpc-proxy.ts:152` — when forwarding to AppView, gate per-`lxm` against `rpc` scopes (with the AppView's DID as `aud`); fall back to `transition:generic` if any of those is held.
 
 7. **Per-endpoint enforcement** in `packages/pds/src/index.ts`:
-   - `com.atproto.repo.createRecord` / `putRecord` / `deleteRecord` / `applyWrites` — assert `repo` permission for the collection in the request body.
+   - `com.atproto.repo.createRecord` / `putRecord` / `deleteRecord` / `applyWrites` — assert `repo` permission for the collection in the request body. `putRecord` asserts both `create` and `update` whether or not the record exists, as the reference PDS does, because it creates the record when the rkey is new.
    - `com.atproto.repo.uploadBlob` — assert `blob` for the request's content-type.
    - `com.atproto.server.updateEmail` — assert `account:email?action=manage`.
    - Account-mgmt endpoints (deactivate/activate/delete) — assert `account:repo?action=manage`.
