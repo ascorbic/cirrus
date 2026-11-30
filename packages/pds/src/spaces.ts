@@ -22,6 +22,7 @@ import {
 	parseSpaceErrorCode,
 	spaceBlobRootPrefix,
 	spaceErrorStatus,
+	spaceScopeNeededFor,
 } from "@getcirrus/spaces";
 import type {
 	SpaceHostConfig,
@@ -390,17 +391,17 @@ export function createSpacesApp(deps: SpacesAppDeps): Hono {
 			if (!session.fullTrust) {
 				// `read` (not read_self) is what getDelegationToken requires:
 				// the token unlocks reading other members' repos elsewhere.
-				const allowed = session.allowsSpace({
+				const match: SpaceScopeMatch = {
 					type: ref.type,
 					authority: ref.authority,
 					skey: ref.skey,
 					action: "read",
-				});
-				if (!allowed) {
+				};
+				if (!session.allowsSpace(match)) {
 					return c.json(
 						{
 							error: "InsufficientScope",
-							message: "Token does not cover reading this space",
+							message: `Missing required scope: ${spaceScopeNeededFor(match)}`,
 						},
 						403,
 					);

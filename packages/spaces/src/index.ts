@@ -38,7 +38,7 @@ export {
 	stagedBlobKey,
 } from "./blob-keys.js";
 
-export { createSpaceRoutes } from "./routes.js";
+export { createSpaceRoutes, spaceScopeNeededFor } from "./routes.js";
 export type {
 	SpaceRoutesHost,
 	SpaceScopeMatch,
