@@ -198,6 +198,58 @@ describe("RecordValidator", () => {
 		});
 	});
 
+	// Label records are meant for space repos. Without the schema a malformed
+	// one was accepted unvalidated and a well-formed one written with
+	// validate: true was refused as an unknown type.
+	describe("com.atproto.label.record", () => {
+		const v = new RecordValidator();
+		const label = (overrides: Record<string, unknown> = {}) => ({
+			$type: "com.atproto.label.record",
+			uri: "at://did:plc:alice234567abcdefghijklm/app.bsky.feed.post/3jzfcijpj2z2a",
+			val: "spam",
+			cts: new Date().toISOString(),
+			...overrides,
+		});
+
+		it("accepts a well-formed label with validate=true", () => {
+			const result = v.validate({
+				collection: "com.atproto.label.record",
+				record: label(),
+				rkey: "3jzfcijpj2z2a",
+				validate: true,
+			});
+			expect(result.status).toBe("valid");
+		});
+
+		it("rejects a label missing its creation time", () => {
+			expect(() => {
+				v.validate({
+					collection: "com.atproto.label.record",
+					record: label({ cts: undefined }),
+				});
+			}).toThrow(InvalidRecordError);
+		});
+
+		it("rejects a label value longer than 128 characters", () => {
+			expect(() => {
+				v.validate({
+					collection: "com.atproto.label.record",
+					record: label({ val: "x".repeat(129) }),
+				});
+			}).toThrow(InvalidRecordError);
+		});
+
+		it("rejects a record key that is not a TID", () => {
+			expect(() => {
+				v.validate({
+					collection: "com.atproto.label.record",
+					record: label(),
+					rkey: "self",
+				});
+			}).toThrow(/invalid record key/i);
+		});
+	});
+
 	describe("schema set", () => {
 		const v = new RecordValidator();
 

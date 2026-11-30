@@ -1,6 +1,17 @@
 import {
+	cidString,
+	constrain,
+	datetimeString,
+	genericUriString,
+	literal,
+	object,
+	optional,
 	parse,
+	record,
 	safeParse,
+	string,
+	stringLength,
+	tidString,
 	ValidationError,
 } from "@atcute/lexicons/validations";
 import type {
@@ -36,6 +47,23 @@ import { ComAtprotoLexiconSchema } from "@atcute/atproto";
 
 type AnyRecordSchema = RecordSchema<ObjectSchema, RecordKeySchema>;
 
+/**
+ * com.atproto.label.record, as generated in @atcute/atproto 4.x. That
+ * release builds on @atcute/lexicons 2, while this validator runs on 1.x, so
+ * the schema is copied here until the @atcute packages move up together.
+ */
+const labelRecordSchema = record(
+	tidString(),
+	object({
+		$type: literal("com.atproto.label.record"),
+		cid: optional(cidString()),
+		cts: datetimeString(),
+		exp: optional(datetimeString()),
+		uri: genericUriString(),
+		val: constrain(string(), [stringLength(0, 128)]),
+	}),
+);
+
 const recordSchemas: Record<string, AnyRecordSchema> = {
 	"app.bsky.actor.profile": AppBskyActorProfile.mainSchema as AnyRecordSchema,
 	"app.bsky.actor.status": AppBskyActorStatus.mainSchema as AnyRecordSchema,
@@ -63,6 +91,7 @@ const recordSchemas: Record<string, AnyRecordSchema> = {
 		AppBskyNotificationDeclaration.mainSchema as AnyRecordSchema,
 	"chat.bsky.actor.declaration":
 		ChatBskyActorDeclaration.mainSchema as AnyRecordSchema,
+	"com.atproto.label.record": labelRecordSchema as AnyRecordSchema,
 	"com.atproto.lexicon.schema":
 		ComAtprotoLexiconSchema.mainSchema as AnyRecordSchema,
 };
