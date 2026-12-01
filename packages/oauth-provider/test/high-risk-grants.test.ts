@@ -103,9 +103,15 @@ describe("renderConsentUI high-risk callouts", () => {
 		expect(html).toContain('value="identity" required');
 	});
 
-	it("lets Deny bypass the required checkbox", () => {
+	it("puts Deny in its own form so it skips the required checkbox", () => {
 		const html = render("atproto identity:*");
-		expect(html).toMatch(/value="deny"[^>]*formnovalidate/);
+		expect(html).toContain(
+			'<button type="submit" form="deny-form" class="btn-deny">Deny</button>',
+		);
+		const denyForm = html.slice(html.indexOf('<form id="deny-form"'));
+		const denyFormBody = denyForm.slice(0, denyForm.indexOf("</form>"));
+		expect(denyFormBody).toContain('name="action" value="deny"');
+		expect(denyFormBody).not.toContain("acknowledge_risk");
 	});
 
 	it("renders no callout for ordinary scopes", () => {
@@ -296,7 +302,7 @@ describe("consent re-render after a failed POST", () => {
 		const html = await response.text();
 		expect(html).toContain("Invalid password");
 		expect(html).not.toContain("hunter2-secret");
-		expect(html).not.toContain('type="hidden" name="action"');
+		expect(html).not.toContain('type="hidden" name="action" value="allow"');
 	});
 });
 
@@ -323,14 +329,51 @@ describe("renderConsentUI sign-in layout", () => {
 		});
 	const passkeyButton = (html: string) =>
 		html.match(
-			/<button type="button" class="btn-passkey" id="passkey-btn"[^>]*>/,
+			/<button type="button" class="btn-allow" id="passkey-btn"[^>]*>/,
 		)![0];
 
-	it("puts the warnings above the sign-in buttons", () => {
+	it("orders warnings, then permissions, then actions", () => {
 		const html = render("atproto identity:*");
-		expect(html.indexOf('class="high-risk"')).toBeLessThan(
-			html.indexOf('id="passkey-btn"'),
+		const warn = html.indexOf('<div class="high-risk"');
+		const perms = html.indexOf('<div class="permissions"');
+		const passkey = html.indexOf('id="passkey-btn"');
+		const password = html.indexOf('name="password"');
+		expect(warn).toBeGreaterThan(-1);
+		expect(warn).toBeLessThan(perms);
+		expect(perms).toBeLessThan(passkey);
+		expect(passkey).toBeLessThan(password);
+	});
+
+	it("tucks the password behind a disclosure when a passkey is available", () => {
+		const html = render("atproto");
+		expect(html).toMatch(
+			/<details class="password-option">\s*<summary>Use password instead<\/summary>[\s\S]*name="password"[\s\S]*<\/details>/,
 		);
+	});
+
+	it("shows the password field directly when there is no passkey", () => {
+		const html = render("atproto", { passkeyAvailable: false });
+		expect(html).not.toContain('<details class="password-option"');
+		expect(html).not.toContain("passkey-btn");
+		expect(html).toContain('name="password"');
+	});
+
+	it("makes password Allow the main form's default button", () => {
+		// Enter in the password field clicks the first submit button owned by
+		// the main form. Deny is owned by deny-form, so it never qualifies.
+		for (const html of [
+			render("atproto"),
+			render("atproto", { passkeyAvailable: false }),
+		]) {
+			const main = html.slice(
+				html.indexOf('<form method="POST"'),
+				html.indexOf("</form>"),
+			);
+			const owned = [
+				...main.matchAll(/<button type="submit"(?![^>]*\bform=)[^>]*>/g),
+			];
+			expect(owned[0]![0]).toContain('value="allow"');
+		}
 	});
 
 	it("disables the passkey button and shows a hint until boxes are ticked", () => {
@@ -357,7 +400,7 @@ describe("renderConsentUI sign-in layout", () => {
 
 	it("labels both sign-in buttons as granting access", () => {
 		const html = render("atproto");
-		expect(html).toContain("Sign in with passkey and allow");
+		expect(html).toContain(">Allow with passkey<");
 		expect(html).toMatch(/value="allow"[^>]*>Sign in and allow</);
 		const signedIn = render("atproto", { showLogin: false });
 		expect(signedIn).toMatch(/value="allow"[^>]*>Allow</);

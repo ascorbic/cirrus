@@ -703,6 +703,10 @@ export class ATProtoOAuthProvider {
 		// would land in the page, and a stale `action` would ride along on
 		// the next submit.
 		const { password: _password, action: _action, ...oauthParams } = params;
+		const passkeyOptions =
+			showLogin && this.getPasskeyOptions
+				? await this.getPasskeyOptions()
+				: null;
 		const html = renderConsentUI({
 			client,
 			scope,
@@ -711,10 +715,12 @@ export class ATProtoOAuthProvider {
 			oauthParams,
 			showLogin,
 			error,
+			passkeyAvailable: !!passkeyOptions,
+			passkeyOptions: passkeyOptions ?? undefined,
 			bundles: await this.resolveBundleMetadata(scope),
 			spaces: await this.resolveSpaceMetadata(scope),
 		});
-		const csp = await getConsentUiCsp(false);
+		const csp = await getConsentUiCsp(!!passkeyOptions);
 		return new Response(html, {
 			status,
 			headers: {

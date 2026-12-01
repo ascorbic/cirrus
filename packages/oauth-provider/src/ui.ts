@@ -76,15 +76,10 @@ async function authenticateWithPasskey() {
 		return;
 	}
 
-	const statusEl = document.querySelector('.passkey-status:not(.hint)') || (() => {
-		const el = document.createElement('div');
-		el.className = 'passkey-status';
-		btn.parentNode.insertBefore(el, btn.nextSibling);
-		return el;
-	})();
+	const statusEl = document.querySelector('.passkey-status:not(.hint)');
 
 	btn.disabled = true;
-	btn.innerHTML = '<span class="passkey-icon">🔐</span> Authenticating...';
+	btn.textContent = 'Authenticating…';
 	statusEl.textContent = '';
 	statusEl.className = 'passkey-status';
 
@@ -154,7 +149,7 @@ async function authenticateWithPasskey() {
 		console.error('Passkey auth error:', err);
 		statusEl.textContent = err.name === 'NotAllowedError' ? 'Authentication cancelled' : (err.message || 'Authentication failed');
 		statusEl.className = 'passkey-status error';
-		btn.innerHTML = '<span class="passkey-icon">🔐</span> Sign in with passkey and allow';
+		btn.textContent = 'Allow with passkey';
 		syncPasskeyButton();
 	}
 }
@@ -670,36 +665,59 @@ export function renderConsentUI(options: ConsentUIOptions): string {
 		? `<div class="error-message">${escapeHtml(error)}</div>`
 		: "";
 
-	const loginFormHtml = showLogin
-		? `
-			<div class="login-form">
-				<p>Sign in to continue</p>
-				${
-					passkeyAvailable
-						? `
-				<button type="button" class="btn-passkey" id="passkey-btn"${
-					hasResolutionFailure
-						? " data-blocked disabled"
-						: highRiskGrants.length > 0
-							? " disabled"
-							: ""
-				}>
-					<span class="passkey-icon">🔐</span>
-					Sign in with passkey and allow
-				</button>
-				${
-					highRiskGrants.length > 0 && !hasResolutionFailure
-						? `<div class="passkey-status hint">${highRiskGrants.length > 1 ? "Tick the boxes above to continue" : "Tick the box above to continue"}</div>`
-						: ""
-				}
-				<div class="or-divider"><span>or</span></div>
-				`
-						: ""
-				}
-				<input type="password" name="password" placeholder="Password" autocomplete="current-password" required />
+	// Layout: warnings, then the permission list, then every action at the
+	// bottom, so reading top to bottom always passes what is being approved.
+	// With a passkey, the passkey ceremony *is* the approval; the password
+	// route sits behind a "Use password instead" disclosure.
+	const passkeyMode = !!(showLogin && passkeyAvailable && passkeyOptions);
+	const allowDisabled = hasResolutionFailure ? " disabled" : "";
+	// Deny belongs to its own form (via the `form` attribute) so it is never
+	// the main form's default button: Enter in the password field always
+	// allows, and Deny never trips the required checkboxes or password.
+	const denyButtonHtml = `<button type="submit" form="deny-form" class="btn-deny">Deny</button>`;
+	const passwordInputHtml = `<input type="password" name="password" placeholder="Password" autocomplete="current-password" aria-label="Password" required />`;
+
+	let actionsHtml: string;
+	if (passkeyMode) {
+		const passkeyAttrs = hasResolutionFailure
+			? " data-blocked disabled"
+			: highRiskGrants.length > 0
+				? " disabled"
+				: "";
+		const hintHtml =
+			highRiskGrants.length > 0 && !hasResolutionFailure
+				? `<p class="passkey-status hint">${highRiskGrants.length > 1 ? "Tick the boxes above to continue" : "Tick the box above to continue"}</p>`
+				: "";
+		actionsHtml = `
+			<div class="buttons">
+				<button type="button" class="btn-allow" id="passkey-btn"${passkeyAttrs}>Allow with passkey</button>
+				${denyButtonHtml}
 			</div>
-		`
-		: "";
+			${hintHtml}
+			<p class="passkey-status" role="status"></p>
+			<details class="password-option"${error ? " open" : ""}>
+				<summary>Use password instead</summary>
+				<div class="password-fields">
+					${passwordInputHtml}
+					<button type="submit" name="action" value="allow" class="btn-allow"${allowDisabled}>Sign in and allow</button>
+				</div>
+			</details>`;
+	} else if (showLogin) {
+		actionsHtml = `
+			<div class="password-fields standalone">
+				${passwordInputHtml}
+			</div>
+			<div class="buttons">
+				<button type="submit" name="action" value="allow" class="btn-allow"${allowDisabled}>Sign in and allow</button>
+				${denyButtonHtml}
+			</div>`;
+	} else {
+		actionsHtml = `
+			<div class="buttons">
+				<button type="submit" name="action" value="allow" class="btn-allow"${allowDisabled}>Allow</button>
+				${denyButtonHtml}
+			</div>`;
+	}
 
 	// Render OAuth params as hidden form fields
 	const hiddenFieldsHtml = Object.entries(oauthParams)
@@ -870,6 +888,12 @@ export function renderConsentUI(options: ConsentUIOptions): string {
 			gap: 12px;
 		}
 
+		@media (max-width: 440px) {
+			.buttons {
+				flex-direction: column;
+			}
+		}
+
 		button {
 			flex: 1;
 			padding: 12px 20px;
@@ -976,17 +1000,18 @@ export function renderConsentUI(options: ConsentUIOptions): string {
 			text-align: center;
 		}
 
-		.login-form {
-			margin-bottom: 24px;
+		.password-fields {
+			display: flex;
+			flex-direction: column;
+			gap: 12px;
+			margin-top: 12px;
 		}
 
-		.login-form p {
-			font-size: 14px;
-			color: #9ca3af;
-			margin-bottom: 12px;
+		.password-fields.standalone {
+			margin: 0 0 12px;
 		}
 
-		.login-form input {
+		.password-fields input {
 			width: 100%;
 			padding: 12px;
 			border-radius: 8px;
@@ -996,13 +1021,38 @@ export function renderConsentUI(options: ConsentUIOptions): string {
 			font-size: 14px;
 		}
 
-		.login-form input:focus {
+		.password-fields input:focus {
 			outline: none;
 			border-color: #3b82f6;
 		}
 
-		.login-form input::placeholder {
+		.password-fields input::placeholder {
 			color: #6b7280;
+		}
+
+		.password-option {
+			margin-top: 12px;
+			font-size: 14px;
+		}
+
+		.password-option summary {
+			cursor: pointer;
+			color: #9ca3af;
+			text-align: center;
+			list-style: none;
+			padding: 4px 0;
+		}
+
+		.password-option summary::-webkit-details-marker {
+			display: none;
+		}
+
+		.password-option summary:hover {
+			color: #e0e0e0;
+		}
+
+		.password-option[open] summary {
+			color: #e0e0e0;
 		}
 
 		.client-uri {
@@ -1020,62 +1070,14 @@ export function renderConsentUI(options: ConsentUIOptions): string {
 			text-decoration: underline;
 		}
 
-		.btn-passkey {
-			width: 100%;
-			padding: 12px 20px;
-			border-radius: 8px;
-			font-size: 14px;
-			font-weight: 500;
-			cursor: pointer;
-			transition: all 0.2s;
-			border: 1px solid rgba(255, 255, 255, 0.2);
-			background: rgba(255, 255, 255, 0.05);
-			color: #e0e0e0;
-			display: flex;
-			align-items: center;
-			justify-content: center;
-			gap: 8px;
-		}
-
-		.btn-passkey:hover:not(:disabled) {
-			background: rgba(255, 255, 255, 0.1);
-			border-color: #3b82f6;
-		}
-
-		.btn-passkey:disabled {
-			opacity: 0.5;
-			cursor: not-allowed;
-		}
-
-		.passkey-icon {
-			font-size: 16px;
-		}
-
-		.or-divider {
-			display: flex;
-			align-items: center;
-			margin: 16px 0;
-			color: #6b7280;
-			font-size: 12px;
-		}
-
-		.or-divider::before,
-		.or-divider::after {
-			content: "";
-			flex: 1;
-			height: 1px;
-			background: rgba(255, 255, 255, 0.1);
-		}
-
-		.or-divider span {
-			padding: 0 12px;
-		}
-
 		.passkey-status {
 			margin-top: 8px;
 			font-size: 12px;
 			text-align: center;
-			min-height: 16px;
+		}
+
+		.passkey-status:empty {
+			display: none;
 		}
 
 		.passkey-status.hint {
@@ -1103,8 +1105,6 @@ export function renderConsentUI(options: ConsentUIOptions): string {
 
 			${highRiskHtml ? `<div class="high-risk-group">${highRiskHtml}</div>` : ""}
 
-			${loginFormHtml}
-
 			<div class="permissions">
 				<p class="permissions-title">This app wants to:</p>
 				<ul class="permissions-list">
@@ -1125,16 +1125,18 @@ export function renderConsentUI(options: ConsentUIOptions): string {
 				}
 			</div>
 
-			<div class="buttons">
-				<button type="submit" name="action" value="allow" class="btn-allow"${hasResolutionFailure ? " disabled" : ""}>${showLogin ? "Sign in and allow" : "Allow"}</button>
-				<button type="submit" name="action" value="deny" class="btn-deny" formnovalidate>Deny</button>
-			</div>
+			${actionsHtml}
+		</form>
+
+		<form id="deny-form" method="POST" action="${escapeHtml(authorizeUrl)}" hidden>
+			${hiddenFieldsHtml}
+			<input type="hidden" name="action" value="deny" />
 		</form>
 
 		<p class="info">You can revoke access anytime in your account settings.</p>
 	</div>
 	${
-		passkeyAvailable && passkeyOptions
+		passkeyMode
 			? `
 	<script data-passkey-options="${escapeHtml(JSON.stringify(passkeyOptions))}" data-oauth-params="${escapeHtml(JSON.stringify(oauthParams))}">${PASSKEY_AUTH_SCRIPT}</script>
 	`
