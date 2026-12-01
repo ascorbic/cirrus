@@ -382,7 +382,9 @@ move to a new one (the update loop from the space-conformance spec, #228):
 - Takedowns: `RepoTakendown` is declared but Cirrus has no takedown
   state; only deactivation (`RepoDeactivated`) is enforced.
 - Standalone host package (S9): the engine boundary is in place; no
-  package yet.
+  package yet. Now planned as an Atmosphere Groups host
+  ([group-host](../todo/group-host.md)), which needs per-space authority
+  in the engine and an `org.atgrp.policy` policy.
 - Alpha deps (`@atproto/space`, `@atproto/oauth-scopes` at
   `0.0.0-spaces-alpha-20261124235736`) follow the sync process above;
   Renovate is configured to leave them alone.
