@@ -459,3 +459,10 @@ space-conformance spec, #228):
 - Deleted spaces read as `SpaceNotFound`, never-written spaces as
   `RepoNotFound`; `authorizeSpaceSync` alone answers `SpaceDeleted`
   (tombstone retained in the space DO).
+- A space request refused for scope answers 403 `InsufficientScope` with
+  `Missing required scope: space:…`, the narrowest scope that would cover
+  it, as the `repo:` / `blob:` refusals name theirs. `spaceScopeNeededFor`
+  in the engine writes it the way `SpacePermission.scopeNeededFor` does
+  (the reference's `ScopeMissingError` carries the same string); the
+  engine can't call that itself, since the host's `allowsSpace` only
+  answers yes or no.
