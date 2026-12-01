@@ -1,7 +1,7 @@
 {
 	"name": "@getcirrus/space-conformance",
 	"version": "0.1.0",
-	"description": "Black-box conformance suite for atproto spaces implementations (alpha)",
+	"description": "Black-box conformance suite for atproto spaces implementations (beta)",
 	"type": "module",
 	"main": "dist/index.js",
 	"files": [
@@ -21,10 +21,6 @@
 	},
 	"devDependencies": {
 		"@arethetypeswrong/cli": "^0.18.2",
-		"@atproto/crypto": "0.0.0-spaces-alpha-20261124235736",
-		"@atproto/lex-data": "0.1.11",
-		"@atproto/oauth-client-node": "0.0.0-spaces-alpha-20261124235736",
-		"@atproto/space": "0.0.0-spaces-alpha-20261124235736",
 		"publint": "^0.3.16",
 		"tsdown": "^0.18.3",
 		"typescript": "^5.9.3",
@@ -47,5 +43,11 @@
 	"license": "MIT",
 	"bin": {
 		"space-conformance": "./dist/cli.js"
+	},
+	"dependencies": {
+		"@atproto/crypto": "^0.5.9",
+		"@atproto/lex-data": "^0.1.11",
+		"@atproto/oauth-client-node": "^0.5.22",
+		"@atproto/space": "^0.1.0"
 	}
 }
