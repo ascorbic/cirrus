@@ -23,11 +23,7 @@ import {
 	isTokenValid,
 	AUTH_CODE_TTL,
 } from "./tokens.js";
-import {
-	renderConsentUI,
-	renderErrorPage,
-	getConsentUiCsp,
-} from "./ui.js";
+import { renderConsentUI, renderErrorPage, getConsentUiCsp } from "./ui.js";
 import type { PermissionSetBundle, SpaceScopeInfo } from "./ui.js";
 import { IncludeScope } from "@atproto/oauth-scopes";
 import { authenticateClient, ClientAuthError } from "./client-auth.js";
@@ -37,6 +33,7 @@ import {
 	ScopeParseError,
 	expandScope,
 	finalizeSpaceScopes,
+	hasAcknowledgedHighRiskGrants,
 	parseScope,
 	parseSpaceScope,
 	permissionsFor,
@@ -226,9 +223,7 @@ export class ATProtoOAuthProvider {
 	 * consent — unlike permission sets, the scope's meaning is fully carried
 	 * by the scope string itself.
 	 */
-	private async resolveSpaceMetadata(
-		scope: string,
-	): Promise<SpaceScopeInfo[]> {
+	private async resolveSpaceMetadata(scope: string): Promise<SpaceScopeInfo[]> {
 		if (!this.spacesEnabled) return [];
 		const spaces: SpaceScopeInfo[] = [];
 		for (const token of scope.split(" ")) {
@@ -243,22 +238,18 @@ export class ATProtoOAuthProvider {
 				this.permissionSetResolver?.resolveSpaceDeclaration
 			) {
 				try {
-					const decl =
-						await this.permissionSetResolver.resolveSpaceDeclaration(
-							perm.spaceType as Parameters<
-								NonNullable<
-									PermissionSetResolver["resolveSpaceDeclaration"]
-								>
-							>[0],
-						);
+					const decl = await this.permissionSetResolver.resolveSpaceDeclaration(
+						perm.spaceType as Parameters<
+							NonNullable<PermissionSetResolver["resolveSpaceDeclaration"]>
+						>[0],
+					);
 					if (!decl) {
 						info.error = "Space type declaration was not found";
 					} else if (decl.title) {
 						info.name = decl.title;
 					}
 				} catch (e) {
-					info.error =
-						e instanceof Error ? e.message : "Resolution failed";
+					info.error = e instanceof Error ? e.message : "Resolution failed";
 				}
 			}
 			spaces.push(info);
@@ -284,9 +275,7 @@ export class ATProtoOAuthProvider {
 				? async (nsid) => {
 						const decl = await resolver.resolveSpaceDeclaration!(
 							nsid as Parameters<
-								NonNullable<
-									PermissionSetResolver["resolveSpaceDeclaration"]
-								>
+								NonNullable<PermissionSetResolver["resolveSpaceDeclaration"]>
 							>[0],
 						);
 						return decl?.collections ?? null;
@@ -326,6 +315,9 @@ export class ATProtoOAuthProvider {
 
 		// Parse OAuth params from query string (GET) or form data (POST)
 		let params: Record<string, string>;
+		// `acknowledge_risk` is a repeated checkbox field, so it is collected
+		// separately from the flattened params.
+		let acknowledgedRisks: string[] = [];
 
 		if (request.method === "POST") {
 			// POST: parse from form data (includes hidden fields with OAuth params).
@@ -336,6 +328,9 @@ export class ATProtoOAuthProvider {
 			// a small whitelist of submission fields (action, password, response
 			// _mode) is taken from the form.
 			const formData = await request.formData();
+			acknowledgedRisks = formData
+				.getAll("acknowledge_risk")
+				.filter((v): v is string => typeof v === "string");
 			params = {};
 			for (const [key, value] of formData.entries()) {
 				if (typeof value === "string") {
@@ -481,7 +476,12 @@ export class ATProtoOAuthProvider {
 
 		// Handle POST (form submission)
 		if (request.method === "POST") {
-			return this.handleAuthorizePost(request, params, client);
+			return this.handleAuthorizePost(
+				request,
+				params,
+				client,
+				acknowledgedRisks,
+			);
 		}
 
 		// Check if user is authenticated
@@ -532,6 +532,7 @@ export class ATProtoOAuthProvider {
 		request: Request,
 		params: Record<string, string>,
 		client: ClientMetadata,
+		acknowledgedRisks: readonly string[],
 	): Promise<Response> {
 		// Form data was already parsed in handleAuthorize - extract action and password
 		const action = params.action;
@@ -581,42 +582,41 @@ export class ATProtoOAuthProvider {
 			user = await this.getCurrentUser();
 		}
 
+		// High-risk grants need an explicit acknowledgement. The checkbox is
+		// `required` in the form, so this only trips for a tampered or
+		// scripted submission. Checked before the password so a bad request
+		// doesn't cost a hash verification.
+		const requestedScope = params.scope ?? ATPROTO_SCOPE;
+		if (!hasAcknowledgedHighRiskGrants(requestedScope, acknowledgedRisks)) {
+			return this.renderConsentError(
+				request,
+				params,
+				client,
+				!user && !!this.verifyUser,
+				"Confirm you understand the highlighted permissions before allowing access.",
+				400,
+			);
+		}
+
 		if (!user && password && this.verifyUser) {
 			user = await this.verifyUser(password);
 		}
 
 		if (!user) {
-			// Show login form with error
-			const url = new URL(request.url);
-			const scope = params.scope ?? ATPROTO_SCOPE;
-			const html = renderConsentUI({
+			return this.renderConsentError(
+				request,
+				params,
 				client,
-				scope,
-				authorizeUrl: url.pathname,
-				state,
-				oauthParams: params,
-				showLogin: true,
-				error: "Invalid password",
-			});
-			const csp = await getConsentUiCsp(false);
-			return new Response(html, {
-				status: 401,
-				headers: {
-					"Content-Type": "text/html; charset=utf-8",
-					"Content-Security-Policy": csp,
-					"Cache-Control": "no-store",
-				},
-			});
+				true,
+				"Invalid password",
+				401,
+			);
 		}
 
 		// Generate authorization code. Expand any include: scopes now so the
 		// stored scope contains only concrete granular permissions.
-		const requestedScope = params.scope ?? ATPROTO_SCOPE;
 		let scope = requestedScope;
-		if (
-			this.permissionSetResolver &&
-			requestedScope.includes("include:")
-		) {
+		if (this.permissionSetResolver && requestedScope.includes("include:")) {
 			try {
 				scope = await expandScope(requestedScope, this.permissionSetResolver);
 				parseScope(scope, { allowSpaceScopes: this.spacesEnabled });
@@ -684,6 +684,45 @@ export class ATProtoOAuthProvider {
 		}
 
 		return Response.redirect(successUrl.toString(), 302);
+	}
+
+	/**
+	 * Re-render the consent page with an error after a failed POST.
+	 */
+	private async renderConsentError(
+		request: Request,
+		params: Record<string, string>,
+		client: ClientMetadata,
+		showLogin: boolean,
+		error: string,
+		status: number,
+	): Promise<Response> {
+		const url = new URL(request.url);
+		const scope = params.scope ?? ATPROTO_SCOPE;
+		// Don't echo the submission back into hidden fields: the password
+		// would land in the page, and a stale `action` would ride along on
+		// the next submit.
+		const { password: _password, action: _action, ...oauthParams } = params;
+		const html = renderConsentUI({
+			client,
+			scope,
+			authorizeUrl: url.pathname,
+			state: params.state!,
+			oauthParams,
+			showLogin,
+			error,
+			bundles: await this.resolveBundleMetadata(scope),
+			spaces: await this.resolveSpaceMetadata(scope),
+		});
+		const csp = await getConsentUiCsp(false);
+		return new Response(html, {
+			status,
+			headers: {
+				"Content-Type": "text/html; charset=utf-8",
+				"Content-Security-Policy": csp,
+				"Cache-Control": "no-store",
+			},
+		});
 	}
 
 	/**
@@ -1061,9 +1100,7 @@ export class ATProtoOAuthProvider {
 	 */
 	async verifyAccessToken(
 		request: Request,
-		check?:
-			| string
-			| ((perms: ScopePermissionsTransition) => void),
+		check?: string | ((perms: ScopePermissionsTransition) => void),
 	): Promise<TokenData | null> {
 		// Extract token from Authorization header
 		const tokenInfo = extractAccessToken(request);
@@ -1150,6 +1187,7 @@ export class ATProtoOAuthProvider {
 			response: unknown;
 			challenge: string;
 			oauthParams: Record<string, string>;
+			acknowledgedRisks?: unknown;
 		};
 
 		try {
@@ -1162,6 +1200,24 @@ export class ATProtoOAuthProvider {
 
 		if (!response || !challenge || !oauthParams) {
 			return oauthError("invalid_request", "Missing required parameters", 400);
+		}
+
+		const acknowledgedRisks = Array.isArray(body.acknowledgedRisks)
+			? body.acknowledgedRisks.filter((v): v is string => typeof v === "string")
+			: [];
+		if (
+			!hasAcknowledgedHighRiskGrants(
+				oauthParams.scope ?? ATPROTO_SCOPE,
+				acknowledgedRisks,
+			)
+		) {
+			return new Response(
+				JSON.stringify({
+					error:
+						"Confirm you understand the highlighted permissions before allowing access.",
+				}),
+				{ status: 400, headers: { "Content-Type": "application/json" } },
+			);
 		}
 
 		// Verify the passkey

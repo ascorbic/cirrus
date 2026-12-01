@@ -64,6 +64,7 @@ Smallest shippable step. Bluesky shipped granular scopes before permission sets,
 5. **Consent UI** (`ui.ts:198`):
    - Replace the hardcoded switch in `getScopeDescriptions` with iteration over `ScopesSet` rendering per-resource human strings (e.g. "Create posts in app.bsky.feed.post", "Call app.bsky.feed.getTimeline on api.bsky.app").
    - Group by resource type for readability.
+   - **High-risk acknowledgement** (added later): `findHighRiskGrants()` in `scopes.ts` flags `space:` scopes with `authority=*` (`member-spaces`) and `identity:*` (`identity`). The consent UI renders a red callout with a `required` `acknowledge_risk` checkbox per grant; Deny has `formnovalidate`. `handleAuthorizePost` and `handlePasskeyAuth` (`acknowledgedRisks` in the JSON body) refuse to issue a code unless every flagged grant was acknowledged. `include:` scopes aren't inspected because permission sets only expand to `repo:`/`rpc:`. Inspired by the reference PDS's "This app wants every private space you're in" warning.
 
 6. **PDS integration** — three callsites:
    - `packages/pds/src/middleware/auth.ts:37` — `requireAuth` doesn't currently scope-check; it just stashes `tokenData.scope` on context. Leave that intact, but add an optional `requireAuth({ scope: ... })` factory variant for routes that need granular checks.

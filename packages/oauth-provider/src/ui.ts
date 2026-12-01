@@ -12,8 +12,13 @@ import {
 	RpcPermission,
 } from "@atproto/oauth-scopes";
 import type { ClientMetadata } from "./storage.js";
-import { ATPROTO_SCOPE, ScopesSet, parseSpaceScope } from "./scopes.js";
-import type { SpacePermissionType } from "./scopes.js";
+import {
+	ATPROTO_SCOPE,
+	ScopesSet,
+	findHighRiskGrants,
+	parseSpaceScope,
+} from "./scopes.js";
+import type { HighRiskGrant, SpacePermissionType } from "./scopes.js";
 
 /**
  * The passkey authentication script (static, can be hashed).
@@ -51,6 +56,15 @@ function bufferToBase64url(buffer) {
 }
 
 async function authenticateWithPasskey() {
+	// Signing in with a passkey grants access directly, so the high-risk
+	// acknowledgements have to be ticked before the ceremony starts.
+	const acks = Array.from(document.querySelectorAll('input[name="acknowledge_risk"]'));
+	const unticked = acks.find((a) => !a.checked);
+	if (unticked) {
+		unticked.reportValidity();
+		return;
+	}
+
 	const btn = document.getElementById('passkey-btn');
 	const statusEl = document.querySelector('.passkey-status') || (() => {
 		const el = document.createElement('div');
@@ -114,6 +128,7 @@ async function authenticateWithPasskey() {
 				response,
 				challenge: passkeyOptions.challenge,
 				oauthParams,
+				acknowledgedRisks: acks.map((a) => a.value),
 			}),
 		});
 
@@ -405,8 +420,7 @@ function getScopeDescriptions(
 	// repo: collapse default-action scopes that share an NSID authority.
 	const fullActions = ["create", "update", "delete"] as const;
 	const isDefaultActions = (p: RepoPermission) =>
-		p.action.length === 3 &&
-		fullActions.every((a) => p.action.includes(a));
+		p.action.length === 3 && fullActions.every((a) => p.action.includes(a));
 
 	const repoFull: RepoPermission[] = [];
 	const repoOther: RepoPermission[] = [];
@@ -480,9 +494,7 @@ function getScopeDescriptions(
 	}
 
 	for (const p of blobs) {
-		const types = p.accept.includes("*/*")
-			? "any type"
-			: p.accept.join(", ");
+		const types = p.accept.includes("*/*") ? "any type" : p.accept.join(", ");
 		out.push(`Upload media (${types})`);
 	}
 	for (const p of accounts) {
@@ -518,6 +530,47 @@ function getScopeDescriptions(
 	}
 
 	return out;
+}
+
+/**
+ * Copy for the callout shown for a high-risk grant. The user must tick the
+ * acknowledgement before Allow (or passkey sign-in) will go through.
+ */
+function describeHighRiskGrant(
+	grant: HighRiskGrant,
+	scope: string,
+	spaces?: readonly SpaceScopeInfo[],
+): { title: string; detail: string; acknowledgement: string } {
+	if (grant === "identity") {
+		return {
+			title: "This app wants full control of your identity",
+			detail:
+				"It could change your handle or move your account somewhere else, locking you out. Only account migration tools need this. If you aren't moving your account, deny access.",
+			acknowledgement: "I understand this app can take over my account",
+		};
+	}
+
+	// member-spaces: name the space types when the grant is limited to some.
+	const types = new Set<string>();
+	for (const token of scope.split(" ")) {
+		const p = parseSpaceScope(token);
+		if (p && p.authority === "*") types.add(p.spaceType);
+	}
+	let title = "This app wants every private space you're in";
+	if (!types.has("*")) {
+		const labels = [...types].map(
+			(t) =>
+				spaces?.find((s) => s.type === t && s.authority === "*")?.name ?? t,
+		);
+		title = `This app wants every private ${labels.join(", ")} space you're in`;
+	}
+	return {
+		title,
+		detail:
+			"That includes spaces other people own, not just yours. Very few apps need this. If you don't know why this one does, deny access.",
+		acknowledgement:
+			"I understand this app can access all of my private space data",
+	};
 }
 
 /**
@@ -583,6 +636,19 @@ export function renderConsentUI(options: ConsentUIOptions): string {
 		options.spaces,
 	);
 	const hasResolutionFailure = !!options.bundles?.some((b) => b.error);
+	const highRiskHtml = findHighRiskGrants(scope)
+		.map((grant) => {
+			const d = describeHighRiskGrant(grant, scope, options.spaces);
+			return `<div class="high-risk" role="alert">
+					<p class="high-risk-title">${escapeHtml(d.title)}</p>
+					<p class="high-risk-detail">${escapeHtml(d.detail)}</p>
+					<label class="high-risk-ack">
+						<input type="checkbox" name="acknowledge_risk" value="${grant}" required />
+						<span>${escapeHtml(d.acknowledgement)}</span>
+					</label>
+				</div>`;
+		})
+		.join("");
 	const logoHtml = client.logoUri
 		? `<img src="${escapeHtml(client.logoUri)}" alt="${clientName} logo" class="app-logo" />`
 		: `<div class="app-logo-placeholder">${clientName.charAt(0).toUpperCase()}</div>`;
@@ -825,6 +891,43 @@ export function renderConsentUI(options: ConsentUIOptions): string {
 			font-size: 13px;
 		}
 
+		.high-risk {
+			margin: 12px 0 0;
+			padding: 12px 14px;
+			border-radius: 8px;
+			background: rgba(239, 68, 68, 0.12);
+			border: 1px solid rgba(239, 68, 68, 0.4);
+			color: #fca5a5;
+		}
+
+		.high-risk-title {
+			font-size: 15px;
+			font-weight: 600;
+			color: #f87171;
+			margin-bottom: 4px;
+		}
+
+		.high-risk-detail {
+			font-size: 13px;
+			margin-bottom: 10px;
+		}
+
+		.high-risk-ack {
+			display: flex;
+			align-items: flex-start;
+			gap: 8px;
+			font-size: 13px;
+			color: #e0e0e0;
+			cursor: pointer;
+		}
+
+		.high-risk-ack input {
+			margin-top: 2px;
+			width: 16px;
+			height: 16px;
+			flex-shrink: 0;
+		}
+
 		.info {
 			margin-top: 16px;
 			font-size: 12px;
@@ -984,11 +1087,12 @@ export function renderConsentUI(options: ConsentUIOptions): string {
 						? `<p class="permissions-warning">One or more permission sets could not be resolved. You can't safely grant permissions you can't see.</p>`
 						: ""
 				}
+				${highRiskHtml}
 			</div>
 
 			<div class="buttons">
 				<button type="submit" name="action" value="allow" class="btn-allow"${hasResolutionFailure ? " disabled" : ""}>Allow</button>
-				<button type="submit" name="action" value="deny" class="btn-deny">Deny</button>
+				<button type="submit" name="action" value="deny" class="btn-deny" formnovalidate>Deny</button>
 			</div>
 		</form>
 
