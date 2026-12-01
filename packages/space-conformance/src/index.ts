@@ -1,6 +1,6 @@
 /**
  * @getcirrus/space-conformance – black-box conformance suite for atproto
- * spaces implementations (alpha).
+ * spaces implementations (beta).
  *
  * One check model, multiple runners: the same tiered, citation-carrying
  * checks run in-process against a local implementation, from a CLI against

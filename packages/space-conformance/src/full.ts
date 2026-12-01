@@ -1,9 +1,9 @@
 /**
  * The full check catalog and the identity provider.
  *
- * This entry imports `@atproto/space`, so it pulls the alpha crypto libs
+ * This entry imports `@atproto/space`, so it pulls the spaces crypto libs
  * and their (node-ish) transitive graph. Import it from the CLI and the
- * vitest adapter — anywhere WebCrypto and the alpha libs run — but never
+ * vitest adapter — anywhere WebCrypto and those libs run — but never
  * from a browser bundle. The browser adapter imports the base catalog from
  * the package root instead.
  */
