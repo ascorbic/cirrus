@@ -1,9 +1,8 @@
 /**
  * Delegation tokens, minted by the user's PDS for a space hosted anywhere.
  *
- * Thin wrappers over `@atproto/space`, which is bundled into this package
- * (consumers must never resolve its alpha dependency ranges), so a host
- * gets them without depending on that build or its types.
+ * Thin wrappers over `@atproto/space`, so a host gets them without
+ * depending on that package's types directly.
  */
 
 import {

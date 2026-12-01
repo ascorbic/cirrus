@@ -18,7 +18,7 @@ creates an operator account, and runs the full check catalog against it.
 - A `must` check the reference **passes** is genuinely universal.
 - A `should` check the reference **fails** is stale by definition, so the
   matrix allows none.
-- A `must` check the reference **fails** is either a real gap in the alpha
+- A `must` check the reference **fails** is either a real gap in the
   reference or an over-specification in our check. Each such case is pinned and
   cited in [`test/reference-matrix.test.ts`](test/reference-matrix.test.ts),
   so "the reference fails this" is a reviewed fact, not a surprise.
@@ -53,13 +53,13 @@ check:
 - the dev-env PLC as `target.plcDirectory`, so the operator's did:plc
   document (and its `#atproto_kem` key) resolves.
 
-## Pinned reference divergences (alpha `0.0.0-spaces-alpha-20261124235736`)
+## Pinned reference divergences (beta: `@atproto/space` 0.1.0, `@atproto/pds` 0.6.1)
 
 | Check                            | Why the reference diverges                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `writes.delete-in-missing-space` | `deleteRecord` declares `SpaceNotFound`, and proposal 0016 (Repo lifecycle) says that when the writer is the space authority "the space must already exist" (changeset `brave-spaces-exist`: such writes are rejected with `SpaceNotFound`). The reference's `deleteRecord` checks whether the record exists first (`hasRecord` → no-op, for idempotency), so a delete in a missing or deleted space is a silent 200. Its create, put and applyWrites do answer `SpaceNotFound`. |
 
-Carried over unchanged from the 1105 alpha. The 1124 alpha moved space URIs
+Recalibrated against the beta (`@atproto/dev-env` 0.7.29) on 2026-12-01: same partition as the 1124 alpha, no divergence added or cleared. Carried over unchanged from the 1105 alpha. The 1124 alpha moved space URIs
 from `at://{spaceDid}/space/…` to `at:space/{spaceDid}/…`; the reference
 emits and accepts only the new form, and passes the checks that pin it
 (`space.create-and-get`, `writes.create-and-read`, `space.listspaces-filters`,
@@ -76,7 +76,7 @@ divergence, `space.reads-after-delete-not-found`, is gone with the check: the
 methods' `SpaceNotFound` is now a reasoned coverage exemption instead.
 
 Not run here: `notify.registration-expired`, a `slow` check that waits out a
-real 10-minute credential before writing. It was run by hand against the 1112 alpha (2026-11-13, about 10 minutes) and passed; 1117 and 1124 (beyond the URI form, which the faster notify checks cover) changed nothing it exercises: after the credential lapsed, the next write was replaced by `registrationExpired` and the `repoWrite` was not delivered. Run it with `slow: true`.
+real 10-minute credential before writing. It was run by hand against the 1112 alpha (2026-11-13, about 10 minutes) and passed; 1117 and 1124 (beyond the URI form, which the faster notify checks cover) changed nothing it exercises: after the credential lapsed, the next write was replaced by `registrationExpired` and the `repoWrite` was not delivered. The beta's notification changes (no deliveries while the authority is deactivated or taken down) don't touch it. Run it with `slow: true`.
 
 Everything else in the catalog passes against the reference, including the
 identity-gated checks (foreign readers, writers' `notifyRepoUpdate`, foreign
@@ -90,9 +90,8 @@ pnpm --filter @getcirrus/space-conformance-matrix test
 ```
 
 `@getcirrus/space-conformance` must be built first (`pnpm build`), which CI
-does before `pnpm test`. The test also pins the suite's `ALPHA_BUILD`: bumping
-the alpha without re-running and re-pinning this matrix fails it. The reference stack pulls `better-sqlite3` (a native
-module), allowed to build by `pnpm-workspace.yaml` (`allowBuilds`). Since the
-1124 build the alpha packages depend on each other at exact versions, so the
-`overrides` that steered the `@atproto/lex*` family away from its broken
-`workspace:*`-leaking releases are gone.
+does before `pnpm test`. The test also pins the suite's `ALPHA_BUILD` (the
+`@atproto/space` release it is calibrated against): bumping it without
+re-running and re-pinning this matrix fails it. The reference stack pulls `better-sqlite3` (a native
+module), allowed to build by `pnpm-workspace.yaml` (`allowBuilds`). Since the beta the reference stack installs from ordinary
+semver releases.
