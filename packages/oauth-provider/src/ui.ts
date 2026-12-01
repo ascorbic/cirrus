@@ -12,8 +12,13 @@ import {
 	RpcPermission,
 } from "@atproto/oauth-scopes";
 import type { ClientMetadata } from "./storage.js";
-import { ATPROTO_SCOPE, ScopesSet, parseSpaceScope } from "./scopes.js";
-import type { SpacePermissionType } from "./scopes.js";
+import {
+	ATPROTO_SCOPE,
+	ScopesSet,
+	findHighRiskGrants,
+	parseSpaceScope,
+} from "./scopes.js";
+import type { HighRiskGrant, SpacePermissionType } from "./scopes.js";
 
 /**
  * The passkey authentication script (static, can be hashed).
@@ -50,17 +55,31 @@ function bufferToBase64url(buffer) {
 		.replace(/=/g, '');
 }
 
+// Signing in with a passkey grants access directly, so the button stays
+// disabled until every high-risk acknowledgement is ticked. data-blocked
+// marks a request that can't be allowed at all (unresolved permission sets).
+const acks = Array.from(document.querySelectorAll('input[name="acknowledge_risk"]'));
+
+function syncPasskeyButton() {
+	const btn = document.getElementById('passkey-btn');
+	if (!btn) return;
+	const ready = !btn.hasAttribute('data-blocked') && acks.every((a) => a.checked);
+	btn.disabled = !ready;
+	const hint = document.querySelector('.passkey-status.hint');
+	if (hint) hint.hidden = ready;
+}
+
 async function authenticateWithPasskey() {
 	const btn = document.getElementById('passkey-btn');
-	const statusEl = document.querySelector('.passkey-status') || (() => {
-		const el = document.createElement('div');
-		el.className = 'passkey-status';
-		btn.parentNode.insertBefore(el, btn.nextSibling);
-		return el;
-	})();
+	if (btn.hasAttribute('data-blocked') || !acks.every((a) => a.checked)) {
+		syncPasskeyButton();
+		return;
+	}
+
+	const statusEl = document.querySelector('.passkey-status:not(.hint)');
 
 	btn.disabled = true;
-	btn.innerHTML = '<span class="passkey-icon">🔐</span> Authenticating...';
+	btn.textContent = 'Authenticating…';
 	statusEl.textContent = '';
 	statusEl.className = 'passkey-status';
 
@@ -114,6 +133,7 @@ async function authenticateWithPasskey() {
 				response,
 				challenge: passkeyOptions.challenge,
 				oauthParams,
+				acknowledgedRisks: acks.map((a) => a.value),
 			}),
 		});
 
@@ -129,14 +149,16 @@ async function authenticateWithPasskey() {
 		console.error('Passkey auth error:', err);
 		statusEl.textContent = err.name === 'NotAllowedError' ? 'Authentication cancelled' : (err.message || 'Authentication failed');
 		statusEl.className = 'passkey-status error';
-		btn.disabled = false;
-		btn.innerHTML = '<span class="passkey-icon">🔐</span> Sign in with Passkey';
+		btn.textContent = 'Allow with passkey';
+		syncPasskeyButton();
 	}
 }
 
 const passkeyBtn = document.getElementById('passkey-btn');
 if (passkeyBtn) {
 	passkeyBtn.addEventListener('click', authenticateWithPasskey);
+	for (const a of acks) a.addEventListener('change', syncPasskeyButton);
+	syncPasskeyButton();
 }
 `;
 
@@ -405,8 +427,7 @@ function getScopeDescriptions(
 	// repo: collapse default-action scopes that share an NSID authority.
 	const fullActions = ["create", "update", "delete"] as const;
 	const isDefaultActions = (p: RepoPermission) =>
-		p.action.length === 3 &&
-		fullActions.every((a) => p.action.includes(a));
+		p.action.length === 3 && fullActions.every((a) => p.action.includes(a));
 
 	const repoFull: RepoPermission[] = [];
 	const repoOther: RepoPermission[] = [];
@@ -480,9 +501,7 @@ function getScopeDescriptions(
 	}
 
 	for (const p of blobs) {
-		const types = p.accept.includes("*/*")
-			? "any type"
-			: p.accept.join(", ");
+		const types = p.accept.includes("*/*") ? "any type" : p.accept.join(", ");
 		out.push(`Upload media (${types})`);
 	}
 	for (const p of accounts) {
@@ -518,6 +537,47 @@ function getScopeDescriptions(
 	}
 
 	return out;
+}
+
+/**
+ * Copy for the callout shown for a high-risk grant. The user must tick the
+ * acknowledgement before Allow (or passkey sign-in) will go through.
+ */
+function describeHighRiskGrant(
+	grant: HighRiskGrant,
+	scope: string,
+	spaces?: readonly SpaceScopeInfo[],
+): { title: string; detail: string; acknowledgement: string } {
+	if (grant === "identity") {
+		return {
+			title: "This app wants full control of your identity",
+			detail:
+				"It could change your handle or move your account somewhere else, locking you out. Only account migration tools need this. If you aren't moving your account, deny access.",
+			acknowledgement: "I understand this app can take over my account",
+		};
+	}
+
+	// member-spaces: name the space types when the grant is limited to some.
+	const types = new Set<string>();
+	for (const token of scope.split(" ")) {
+		const p = parseSpaceScope(token);
+		if (p && p.authority === "*") types.add(p.spaceType);
+	}
+	let title = "This app wants every private space you're in";
+	if (!types.has("*")) {
+		const labels = [...types].map(
+			(t) =>
+				spaces?.find((s) => s.type === t && s.authority === "*")?.name ?? t,
+		);
+		title = `This app wants every private ${labels.join(", ")} space you're in`;
+	}
+	return {
+		title,
+		detail:
+			"That includes spaces other people own, not just yours. Very few apps need this. If you don't know why this one does, deny access.",
+		acknowledgement:
+			"I understand this app can access all of my private space data",
+	};
 }
 
 /**
@@ -583,6 +643,20 @@ export function renderConsentUI(options: ConsentUIOptions): string {
 		options.spaces,
 	);
 	const hasResolutionFailure = !!options.bundles?.some((b) => b.error);
+	const highRiskGrants = findHighRiskGrants(scope);
+	const highRiskHtml = highRiskGrants
+		.map((grant) => {
+			const d = describeHighRiskGrant(grant, scope, options.spaces);
+			return `<div class="high-risk" role="alert">
+					<p class="high-risk-title">${escapeHtml(d.title)}</p>
+					<p class="high-risk-detail">${escapeHtml(d.detail)}</p>
+					<label class="high-risk-ack">
+						<input type="checkbox" name="acknowledge_risk" value="${grant}" required />
+						<span>${escapeHtml(d.acknowledgement)}</span>
+					</label>
+				</div>`;
+		})
+		.join("");
 	const logoHtml = client.logoUri
 		? `<img src="${escapeHtml(client.logoUri)}" alt="${clientName} logo" class="app-logo" />`
 		: `<div class="app-logo-placeholder">${clientName.charAt(0).toUpperCase()}</div>`;
@@ -591,25 +665,59 @@ export function renderConsentUI(options: ConsentUIOptions): string {
 		? `<div class="error-message">${escapeHtml(error)}</div>`
 		: "";
 
-	const loginFormHtml = showLogin
-		? `
-			<div class="login-form">
-				<p>Sign in to continue</p>
-				${
-					passkeyAvailable
-						? `
-				<button type="button" class="btn-passkey" id="passkey-btn">
-					<span class="passkey-icon">🔐</span>
-					Sign in with Passkey
-				</button>
-				<div class="or-divider"><span>or</span></div>
-				`
-						: ""
-				}
-				<input type="password" name="password" placeholder="Password" autocomplete="current-password" required />
+	// Layout: warnings, then the permission list, then every action at the
+	// bottom, so reading top to bottom always passes what is being approved.
+	// With a passkey, the passkey ceremony *is* the approval; the password
+	// route sits behind a "Use password instead" disclosure.
+	const passkeyMode = !!(showLogin && passkeyAvailable && passkeyOptions);
+	const allowDisabled = hasResolutionFailure ? " disabled" : "";
+	// Deny belongs to its own form (via the `form` attribute) so it is never
+	// the main form's default button: Enter in the password field always
+	// allows, and Deny never trips the required checkboxes or password.
+	const denyButtonHtml = `<button type="submit" form="deny-form" class="btn-deny">Deny</button>`;
+	const passwordInputHtml = `<input type="password" name="password" placeholder="Password" autocomplete="current-password" aria-label="Password" required />`;
+
+	let actionsHtml: string;
+	if (passkeyMode) {
+		const passkeyAttrs = hasResolutionFailure
+			? " data-blocked disabled"
+			: highRiskGrants.length > 0
+				? " disabled"
+				: "";
+		const hintHtml =
+			highRiskGrants.length > 0 && !hasResolutionFailure
+				? `<p class="passkey-status hint">${highRiskGrants.length > 1 ? "Tick the boxes above to continue" : "Tick the box above to continue"}</p>`
+				: "";
+		actionsHtml = `
+			<div class="buttons">
+				<button type="button" class="btn-allow" id="passkey-btn"${passkeyAttrs}>Allow with passkey</button>
+				${denyButtonHtml}
 			</div>
-		`
-		: "";
+			${hintHtml}
+			<p class="passkey-status" role="status"></p>
+			<details class="password-option"${error ? " open" : ""}>
+				<summary>Use password instead</summary>
+				<div class="password-fields">
+					${passwordInputHtml}
+					<button type="submit" name="action" value="allow" class="btn-allow"${allowDisabled}>Sign in and allow</button>
+				</div>
+			</details>`;
+	} else if (showLogin) {
+		actionsHtml = `
+			<div class="password-fields standalone">
+				${passwordInputHtml}
+			</div>
+			<div class="buttons">
+				<button type="submit" name="action" value="allow" class="btn-allow"${allowDisabled}>Sign in and allow</button>
+				${denyButtonHtml}
+			</div>`;
+	} else {
+		actionsHtml = `
+			<div class="buttons">
+				<button type="submit" name="action" value="allow" class="btn-allow"${allowDisabled}>Allow</button>
+				${denyButtonHtml}
+			</div>`;
+	}
 
 	// Render OAuth params as hidden form fields
 	const hiddenFieldsHtml = Object.entries(oauthParams)
@@ -780,6 +888,12 @@ export function renderConsentUI(options: ConsentUIOptions): string {
 			gap: 12px;
 		}
 
+		@media (max-width: 440px) {
+			.buttons {
+				flex-direction: column;
+			}
+		}
+
 		button {
 			flex: 1;
 			padding: 12px 20px;
@@ -825,6 +939,49 @@ export function renderConsentUI(options: ConsentUIOptions): string {
 			font-size: 13px;
 		}
 
+		.high-risk-group {
+			display: flex;
+			flex-direction: column;
+			gap: 12px;
+			margin-bottom: 24px;
+		}
+
+		.high-risk {
+			padding: 12px 14px;
+			border-radius: 8px;
+			background: rgba(239, 68, 68, 0.12);
+			border: 1px solid rgba(239, 68, 68, 0.4);
+			color: #fca5a5;
+		}
+
+		.high-risk-title {
+			font-size: 15px;
+			font-weight: 600;
+			color: #f87171;
+			margin-bottom: 4px;
+		}
+
+		.high-risk-detail {
+			font-size: 13px;
+			margin-bottom: 10px;
+		}
+
+		.high-risk-ack {
+			display: flex;
+			align-items: flex-start;
+			gap: 8px;
+			font-size: 13px;
+			color: #e0e0e0;
+			cursor: pointer;
+		}
+
+		.high-risk-ack input {
+			margin-top: 2px;
+			width: 16px;
+			height: 16px;
+			flex-shrink: 0;
+		}
+
 		.info {
 			margin-top: 16px;
 			font-size: 12px;
@@ -843,17 +1000,18 @@ export function renderConsentUI(options: ConsentUIOptions): string {
 			text-align: center;
 		}
 
-		.login-form {
-			margin-bottom: 24px;
+		.password-fields {
+			display: flex;
+			flex-direction: column;
+			gap: 12px;
+			margin-top: 12px;
 		}
 
-		.login-form p {
-			font-size: 14px;
-			color: #9ca3af;
-			margin-bottom: 12px;
+		.password-fields.standalone {
+			margin: 0 0 12px;
 		}
 
-		.login-form input {
+		.password-fields input {
 			width: 100%;
 			padding: 12px;
 			border-radius: 8px;
@@ -863,13 +1021,38 @@ export function renderConsentUI(options: ConsentUIOptions): string {
 			font-size: 14px;
 		}
 
-		.login-form input:focus {
+		.password-fields input:focus {
 			outline: none;
 			border-color: #3b82f6;
 		}
 
-		.login-form input::placeholder {
+		.password-fields input::placeholder {
 			color: #6b7280;
+		}
+
+		.password-option {
+			margin-top: 12px;
+			font-size: 14px;
+		}
+
+		.password-option summary {
+			cursor: pointer;
+			color: #9ca3af;
+			text-align: center;
+			list-style: none;
+			padding: 4px 0;
+		}
+
+		.password-option summary::-webkit-details-marker {
+			display: none;
+		}
+
+		.password-option summary:hover {
+			color: #e0e0e0;
+		}
+
+		.password-option[open] summary {
+			color: #e0e0e0;
 		}
 
 		.client-uri {
@@ -887,62 +1070,18 @@ export function renderConsentUI(options: ConsentUIOptions): string {
 			text-decoration: underline;
 		}
 
-		.btn-passkey {
-			width: 100%;
-			padding: 12px 20px;
-			border-radius: 8px;
-			font-size: 14px;
-			font-weight: 500;
-			cursor: pointer;
-			transition: all 0.2s;
-			border: 1px solid rgba(255, 255, 255, 0.2);
-			background: rgba(255, 255, 255, 0.05);
-			color: #e0e0e0;
-			display: flex;
-			align-items: center;
-			justify-content: center;
-			gap: 8px;
-		}
-
-		.btn-passkey:hover:not(:disabled) {
-			background: rgba(255, 255, 255, 0.1);
-			border-color: #3b82f6;
-		}
-
-		.btn-passkey:disabled {
-			opacity: 0.5;
-			cursor: not-allowed;
-		}
-
-		.passkey-icon {
-			font-size: 16px;
-		}
-
-		.or-divider {
-			display: flex;
-			align-items: center;
-			margin: 16px 0;
-			color: #6b7280;
-			font-size: 12px;
-		}
-
-		.or-divider::before,
-		.or-divider::after {
-			content: "";
-			flex: 1;
-			height: 1px;
-			background: rgba(255, 255, 255, 0.1);
-		}
-
-		.or-divider span {
-			padding: 0 12px;
-		}
-
 		.passkey-status {
 			margin-top: 8px;
 			font-size: 12px;
 			text-align: center;
-			min-height: 16px;
+		}
+
+		.passkey-status:empty {
+			display: none;
+		}
+
+		.passkey-status.hint {
+			color: #fca5a5;
 		}
 
 		.passkey-status.error {
@@ -964,7 +1103,7 @@ export function renderConsentUI(options: ConsentUIOptions): string {
 		<form method="POST" action="${escapeHtml(authorizeUrl)}">
 			${hiddenFieldsHtml}
 
-			${loginFormHtml}
+			${highRiskHtml ? `<div class="high-risk-group">${highRiskHtml}</div>` : ""}
 
 			<div class="permissions">
 				<p class="permissions-title">This app wants to:</p>
@@ -986,16 +1125,18 @@ export function renderConsentUI(options: ConsentUIOptions): string {
 				}
 			</div>
 
-			<div class="buttons">
-				<button type="submit" name="action" value="allow" class="btn-allow"${hasResolutionFailure ? " disabled" : ""}>Allow</button>
-				<button type="submit" name="action" value="deny" class="btn-deny">Deny</button>
-			</div>
+			${actionsHtml}
+		</form>
+
+		<form id="deny-form" method="POST" action="${escapeHtml(authorizeUrl)}" hidden>
+			${hiddenFieldsHtml}
+			<input type="hidden" name="action" value="deny" />
 		</form>
 
 		<p class="info">You can revoke access anytime in your account settings.</p>
 	</div>
 	${
-		passkeyAvailable && passkeyOptions
+		passkeyMode
 			? `
 	<script data-passkey-options="${escapeHtml(JSON.stringify(passkeyOptions))}" data-oauth-params="${escapeHtml(JSON.stringify(oauthParams))}">${PASSKEY_AUTH_SCRIPT}</script>
 	`
