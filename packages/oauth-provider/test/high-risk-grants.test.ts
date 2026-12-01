@@ -299,3 +299,67 @@ describe("consent re-render after a failed POST", () => {
 		expect(html).not.toContain('type="hidden" name="action"');
 	});
 });
+
+describe("renderConsentUI sign-in layout", () => {
+	const client: ClientMetadata = {
+		clientId: "did:web:client.example.com",
+		clientName: "Test Client",
+		redirectUris: ["https://client.example.com/cb"],
+	};
+	const render = (
+		scope: string,
+		extra: Partial<Parameters<typeof renderConsentUI>[0]> = {},
+	) =>
+		renderConsentUI({
+			client,
+			scope,
+			authorizeUrl: "/oauth/authorize",
+			state: "s",
+			oauthParams: {},
+			showLogin: true,
+			passkeyAvailable: true,
+			passkeyOptions: { challenge: "c" },
+			...extra,
+		});
+	const passkeyButton = (html: string) =>
+		html.match(
+			/<button type="button" class="btn-passkey" id="passkey-btn"[^>]*>/,
+		)![0];
+
+	it("puts the warnings above the sign-in buttons", () => {
+		const html = render("atproto identity:*");
+		expect(html.indexOf('class="high-risk"')).toBeLessThan(
+			html.indexOf('id="passkey-btn"'),
+		);
+	});
+
+	it("disables the passkey button and shows a hint until boxes are ticked", () => {
+		const html = render("atproto identity:*");
+		expect(passkeyButton(html)).toContain(" disabled");
+		expect(html).toContain("Tick the box above to continue");
+		expect(render("atproto identity:* space:*?authority=*")).toContain(
+			"Tick the boxes above to continue",
+		);
+	});
+
+	it("leaves the passkey button enabled for ordinary scopes", () => {
+		const html = render("atproto transition:generic");
+		expect(passkeyButton(html)).not.toContain("disabled");
+		expect(html).not.toContain("passkey-status hint");
+	});
+
+	it("blocks the passkey button when a permission set failed to resolve", () => {
+		const html = render("atproto include:com.example.perms", {
+			bundles: [{ nsid: "com.example.perms", error: "not found" }],
+		});
+		expect(passkeyButton(html)).toContain("data-blocked");
+	});
+
+	it("labels both sign-in buttons as granting access", () => {
+		const html = render("atproto");
+		expect(html).toContain("Sign in with passkey and allow");
+		expect(html).toMatch(/value="allow"[^>]*>Sign in and allow</);
+		const signedIn = render("atproto", { showLogin: false });
+		expect(signedIn).toMatch(/value="allow"[^>]*>Allow</);
+	});
+});

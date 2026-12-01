@@ -55,18 +55,28 @@ function bufferToBase64url(buffer) {
 		.replace(/=/g, '');
 }
 
+// Signing in with a passkey grants access directly, so the button stays
+// disabled until every high-risk acknowledgement is ticked. data-blocked
+// marks a request that can't be allowed at all (unresolved permission sets).
+const acks = Array.from(document.querySelectorAll('input[name="acknowledge_risk"]'));
+
+function syncPasskeyButton() {
+	const btn = document.getElementById('passkey-btn');
+	if (!btn) return;
+	const ready = !btn.hasAttribute('data-blocked') && acks.every((a) => a.checked);
+	btn.disabled = !ready;
+	const hint = document.querySelector('.passkey-status.hint');
+	if (hint) hint.hidden = ready;
+}
+
 async function authenticateWithPasskey() {
-	// Signing in with a passkey grants access directly, so the high-risk
-	// acknowledgements have to be ticked before the ceremony starts.
-	const acks = Array.from(document.querySelectorAll('input[name="acknowledge_risk"]'));
-	const unticked = acks.find((a) => !a.checked);
-	if (unticked) {
-		unticked.reportValidity();
+	const btn = document.getElementById('passkey-btn');
+	if (btn.hasAttribute('data-blocked') || !acks.every((a) => a.checked)) {
+		syncPasskeyButton();
 		return;
 	}
 
-	const btn = document.getElementById('passkey-btn');
-	const statusEl = document.querySelector('.passkey-status') || (() => {
+	const statusEl = document.querySelector('.passkey-status:not(.hint)') || (() => {
 		const el = document.createElement('div');
 		el.className = 'passkey-status';
 		btn.parentNode.insertBefore(el, btn.nextSibling);
@@ -144,14 +154,16 @@ async function authenticateWithPasskey() {
 		console.error('Passkey auth error:', err);
 		statusEl.textContent = err.name === 'NotAllowedError' ? 'Authentication cancelled' : (err.message || 'Authentication failed');
 		statusEl.className = 'passkey-status error';
-		btn.disabled = false;
-		btn.innerHTML = '<span class="passkey-icon">🔐</span> Sign in with Passkey';
+		btn.innerHTML = '<span class="passkey-icon">🔐</span> Sign in with passkey and allow';
+		syncPasskeyButton();
 	}
 }
 
 const passkeyBtn = document.getElementById('passkey-btn');
 if (passkeyBtn) {
 	passkeyBtn.addEventListener('click', authenticateWithPasskey);
+	for (const a of acks) a.addEventListener('change', syncPasskeyButton);
+	syncPasskeyButton();
 }
 `;
 
@@ -636,7 +648,8 @@ export function renderConsentUI(options: ConsentUIOptions): string {
 		options.spaces,
 	);
 	const hasResolutionFailure = !!options.bundles?.some((b) => b.error);
-	const highRiskHtml = findHighRiskGrants(scope)
+	const highRiskGrants = findHighRiskGrants(scope);
+	const highRiskHtml = highRiskGrants
 		.map((grant) => {
 			const d = describeHighRiskGrant(grant, scope, options.spaces);
 			return `<div class="high-risk" role="alert">
@@ -664,10 +677,21 @@ export function renderConsentUI(options: ConsentUIOptions): string {
 				${
 					passkeyAvailable
 						? `
-				<button type="button" class="btn-passkey" id="passkey-btn">
+				<button type="button" class="btn-passkey" id="passkey-btn"${
+					hasResolutionFailure
+						? " data-blocked disabled"
+						: highRiskGrants.length > 0
+							? " disabled"
+							: ""
+				}>
 					<span class="passkey-icon">🔐</span>
-					Sign in with Passkey
+					Sign in with passkey and allow
 				</button>
+				${
+					highRiskGrants.length > 0 && !hasResolutionFailure
+						? `<div class="passkey-status hint">${highRiskGrants.length > 1 ? "Tick the boxes above to continue" : "Tick the box above to continue"}</div>`
+						: ""
+				}
 				<div class="or-divider"><span>or</span></div>
 				`
 						: ""
@@ -891,8 +915,14 @@ export function renderConsentUI(options: ConsentUIOptions): string {
 			font-size: 13px;
 		}
 
+		.high-risk-group {
+			display: flex;
+			flex-direction: column;
+			gap: 12px;
+			margin-bottom: 24px;
+		}
+
 		.high-risk {
-			margin: 12px 0 0;
 			padding: 12px 14px;
 			border-radius: 8px;
 			background: rgba(239, 68, 68, 0.12);
@@ -1048,6 +1078,10 @@ export function renderConsentUI(options: ConsentUIOptions): string {
 			min-height: 16px;
 		}
 
+		.passkey-status.hint {
+			color: #fca5a5;
+		}
+
 		.passkey-status.error {
 			color: #f87171;
 		}
@@ -1066,6 +1100,8 @@ export function renderConsentUI(options: ConsentUIOptions): string {
 
 		<form method="POST" action="${escapeHtml(authorizeUrl)}">
 			${hiddenFieldsHtml}
+
+			${highRiskHtml ? `<div class="high-risk-group">${highRiskHtml}</div>` : ""}
 
 			${loginFormHtml}
 
@@ -1087,11 +1123,10 @@ export function renderConsentUI(options: ConsentUIOptions): string {
 						? `<p class="permissions-warning">One or more permission sets could not be resolved. You can't safely grant permissions you can't see.</p>`
 						: ""
 				}
-				${highRiskHtml}
 			</div>
 
 			<div class="buttons">
-				<button type="submit" name="action" value="allow" class="btn-allow"${hasResolutionFailure ? " disabled" : ""}>Allow</button>
+				<button type="submit" name="action" value="allow" class="btn-allow"${hasResolutionFailure ? " disabled" : ""}>${showLogin ? "Sign in and allow" : "Allow"}</button>
 				<button type="submit" name="action" value="deny" class="btn-deny" formnovalidate>Deny</button>
 			</div>
 		</form>
