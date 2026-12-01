@@ -90,6 +90,7 @@ export {
 	ScopesSet,
 	expandScope,
 	finalizeSpaceScopes,
+	findHighRiskGrants,
 	parseScope,
 	parseSpaceScope,
 	permissionsFor,
@@ -97,6 +98,7 @@ export {
 } from "./scopes.js";
 export type {
 	FinalizeSpaceScopesOptions,
+	HighRiskGrant,
 	ParseScopeOptions,
 	SpacePermissionType,
 	SpaceScopeCheck,
