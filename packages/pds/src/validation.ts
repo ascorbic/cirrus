@@ -13,6 +13,8 @@ import { isRecordKey } from "@atcute/lexicons/syntax";
 import { isLegacyBlobRef } from "@atproto/lex-data";
 
 import {
+	AppBskyActorContentVisibilityDeclaration,
+	AppBskyActorLink,
 	AppBskyActorProfile,
 	AppBskyActorStatus,
 	AppBskyFeedGenerator,
@@ -26,6 +28,7 @@ import {
 	AppBskyGraphList,
 	AppBskyGraphListblock,
 	AppBskyGraphListitem,
+	AppBskyGraphReferencelistoptout,
 	AppBskyGraphStarterpack,
 	AppBskyGraphVerification,
 	AppBskyLabelerService,
@@ -40,6 +43,9 @@ import {
 type AnyRecordSchema = RecordSchema<ObjectSchema, RecordKeySchema>;
 
 const recordSchemas: Record<string, AnyRecordSchema> = {
+	"app.bsky.actor.contentVisibilityDeclaration":
+		AppBskyActorContentVisibilityDeclaration.mainSchema as AnyRecordSchema,
+	"app.bsky.actor.link": AppBskyActorLink.mainSchema as AnyRecordSchema,
 	"app.bsky.actor.profile": AppBskyActorProfile.mainSchema as AnyRecordSchema,
 	"app.bsky.actor.status": AppBskyActorStatus.mainSchema as AnyRecordSchema,
 	"app.bsky.feed.generator": AppBskyFeedGenerator.mainSchema as AnyRecordSchema,
@@ -56,6 +62,8 @@ const recordSchemas: Record<string, AnyRecordSchema> = {
 		AppBskyGraphListblock.mainSchema as AnyRecordSchema,
 	"app.bsky.graph.listitem":
 		AppBskyGraphListitem.mainSchema as AnyRecordSchema,
+	"app.bsky.graph.referencelistoptout":
+		AppBskyGraphReferencelistoptout.mainSchema as AnyRecordSchema,
 	"app.bsky.graph.starterpack":
 		AppBskyGraphStarterpack.mainSchema as AnyRecordSchema,
 	"app.bsky.graph.verification":

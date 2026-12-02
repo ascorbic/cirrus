@@ -201,10 +201,10 @@ The PDS implements the WebSocket-based firehose for real-time federation:
 
 ### Lexicon Validation
 
-Records are validated against official Bluesky lexicon schemas from `@atcute/bluesky`:
+Records are validated against the official atproto and Bluesky lexicon schemas from `@atcute/atproto` and `@atcute/bluesky`:
 
 - **RecordValidator**: Class in `src/validation.ts` for record validation
-- **Pre-compiled Schemas**: Uses `@atcute/bluesky` package (e.g., `AppBskyFeedPost.mainSchema`)
+- **Pre-compiled Schemas**: Uses the `@atcute/atproto` and `@atcute/bluesky` packages (e.g., `AppBskyFeedPost.mainSchema`), registering every record schema they ship
 - **Optimistic Validation**: Fail-open for unknown schemas - records with no loaded schema are accepted
 - **Schema Validation**: Uses `parse()` from `@atcute/lexicons/validations`
 
@@ -217,7 +217,7 @@ validator.validateRecord("app.bsky.feed.post", record); // throws on invalid
 
 **Adding New Record Types:**
 
-Import the schema from `@atcute/bluesky` and add to `recordSchemas` map in `validation.ts`.
+Import the schema from `@atcute/bluesky` or `@atcute/atproto` and add to `recordSchemas` map in `validation.ts`. A test fails when either package ships a record schema that `recordSchemas` lacks, so an `@atcute` upgrade that adds record types says so.
 
 ### Session Authentication
 
