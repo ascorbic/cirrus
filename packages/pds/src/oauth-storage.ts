@@ -4,21 +4,25 @@ import {
 	type ClientMetadata,
 	type OAuthStorage,
 	type LexiconPermissionSet,
+	type LexiconSpace,
 	type PARData,
 	type TokenData,
 	REFRESH_TOKEN_TTL,
 } from "@getcirrus/oauth-provider";
 
 /**
- * A cached permission-set lookup. `stale` means the entry has passed its
- * 24h soft-expiry: it is still safe to use but should be refreshed
- * opportunistically.
+ * A cached lexicon lookup (a permission set or a space declaration).
+ * `stale` means the entry has passed its 24h soft-expiry: it is still safe
+ * to use but should be refreshed opportunistically.
  */
-export interface CachedPermissionSet {
-	set: LexiconPermissionSet;
+export interface CachedLexicon<T> {
+	lexicon: T;
 	fetchedAt: number;
 	stale: boolean;
 }
+
+/** The tables that cache resolved lexicons, all with the same columns. */
+type LexiconCacheTable = "oauth_permission_sets" | "oauth_space_declarations";
 
 /**
  * SQLite-backed OAuth storage for Cloudflare Durable Objects.
@@ -116,6 +120,17 @@ export class SqliteOAuthStorage extends RpcTarget implements OAuthStorage {
 			);
 
 			CREATE INDEX IF NOT EXISTS idx_permission_sets_expires ON oauth_permission_sets(expires_at);
+
+			-- Cached space type declarations, same columns and semantics.
+			CREATE TABLE IF NOT EXISTS oauth_space_declarations (
+				nsid TEXT PRIMARY KEY,
+				lexicon TEXT NOT NULL,
+				fetched_at INTEGER NOT NULL,
+				stale_at INTEGER NOT NULL,
+				expires_at INTEGER NOT NULL
+			);
+
+			CREATE INDEX IF NOT EXISTS idx_space_declarations_expires ON oauth_space_declarations(expires_at);
 		`);
 
 		// Migrations for older OAuth schema versions
@@ -211,6 +226,10 @@ export class SqliteOAuthStorage extends RpcTarget implements OAuthStorage {
 		this.sql.exec("DELETE FROM oauth_par_requests WHERE expires_at < ?", now);
 		this.sql.exec(
 			"DELETE FROM oauth_permission_sets WHERE expires_at < ?",
+			now,
+		);
+		this.sql.exec(
+			"DELETE FROM oauth_space_declarations WHERE expires_at < ?",
 			now,
 		);
 		// Nonces expire after 5 minutes
@@ -511,6 +530,7 @@ export class SqliteOAuthStorage extends RpcTarget implements OAuthStorage {
 		this.sql.exec("DELETE FROM oauth_nonces");
 		this.sql.exec("DELETE FROM oauth_webauthn_challenges");
 		this.sql.exec("DELETE FROM oauth_permission_sets");
+		this.sql.exec("DELETE FROM oauth_space_declarations");
 	}
 
 	// ============================================
@@ -518,35 +538,71 @@ export class SqliteOAuthStorage extends RpcTarget implements OAuthStorage {
 	// ============================================
 
 	// ============================================
-	// Permission-set cache
+	// Lexicon cache (permission sets, space declarations)
 	// ============================================
 
 	/** Soft-expiry: serve stale, but try to refresh. */
-	static readonly PERMISSION_SET_STALE_MS = 24 * 60 * 60 * 1000;
+	static readonly LEXICON_STALE_MS = 24 * 60 * 60 * 1000;
 	/** Hard-expiry: drop entirely. */
-	static readonly PERMISSION_SET_EXPIRY_MS = 90 * 24 * 60 * 60 * 1000;
+	static readonly LEXICON_EXPIRY_MS = 90 * 24 * 60 * 60 * 1000;
 
 	savePermissionSet(
 		nsid: string,
 		set: LexiconPermissionSet,
 		now: number = Date.now(),
 	): void {
+		this.saveLexicon("oauth_permission_sets", nsid, set, now);
+	}
+
+	getPermissionSet(nsid: string): CachedLexicon<LexiconPermissionSet> | null {
+		return this.getLexicon("oauth_permission_sets", nsid);
+	}
+
+	deletePermissionSet(nsid: string): void {
+		this.deleteLexicon("oauth_permission_sets", nsid);
+	}
+
+	saveSpaceDeclaration(
+		nsid: string,
+		declaration: LexiconSpace,
+		now: number = Date.now(),
+	): void {
+		this.saveLexicon("oauth_space_declarations", nsid, declaration, now);
+	}
+
+	getSpaceDeclaration(nsid: string): CachedLexicon<LexiconSpace> | null {
+		return this.getLexicon("oauth_space_declarations", nsid);
+	}
+
+	deleteSpaceDeclaration(nsid: string): void {
+		this.deleteLexicon("oauth_space_declarations", nsid);
+	}
+
+	private saveLexicon(
+		table: LexiconCacheTable,
+		nsid: string,
+		lexicon: unknown,
+		now: number,
+	): void {
 		this.sql.exec(
-			`INSERT OR REPLACE INTO oauth_permission_sets
+			`INSERT OR REPLACE INTO ${table}
 			(nsid, lexicon, fetched_at, stale_at, expires_at)
 			VALUES (?, ?, ?, ?, ?)`,
 			nsid,
-			JSON.stringify(set),
+			JSON.stringify(lexicon),
 			now,
-			now + SqliteOAuthStorage.PERMISSION_SET_STALE_MS,
-			now + SqliteOAuthStorage.PERMISSION_SET_EXPIRY_MS,
+			now + SqliteOAuthStorage.LEXICON_STALE_MS,
+			now + SqliteOAuthStorage.LEXICON_EXPIRY_MS,
 		);
 	}
 
-	getPermissionSet(nsid: string): CachedPermissionSet | null {
+	private getLexicon<T>(
+		table: LexiconCacheTable,
+		nsid: string,
+	): CachedLexicon<T> | null {
 		const rows = this.sql
 			.exec(
-				"SELECT lexicon, fetched_at, stale_at, expires_at FROM oauth_permission_sets WHERE nsid = ?",
+				`SELECT lexicon, fetched_at, stale_at, expires_at FROM ${table} WHERE nsid = ?`,
 				nsid,
 			)
 			.toArray();
@@ -554,14 +610,18 @@ export class SqliteOAuthStorage extends RpcTarget implements OAuthStorage {
 		const row = rows[0]!;
 		const now = Date.now();
 		if (now > (row.expires_at as number)) {
-			this.sql.exec("DELETE FROM oauth_permission_sets WHERE nsid = ?", nsid);
+			this.deleteLexicon(table, nsid);
 			return null;
 		}
 		return {
-			set: JSON.parse(row.lexicon as string) as LexiconPermissionSet,
+			lexicon: JSON.parse(row.lexicon as string) as T,
 			fetchedAt: row.fetched_at as number,
 			stale: now > (row.stale_at as number),
 		};
+	}
+
+	private deleteLexicon(table: LexiconCacheTable, nsid: string): void {
+		this.sql.exec(`DELETE FROM ${table} WHERE nsid = ?`, nsid);
 	}
 
 	/**
