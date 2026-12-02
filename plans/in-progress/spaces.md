@@ -1,7 +1,8 @@
 # Atproto Spaces — Implementation Status
 
-Spec: [spaces-spec.md](./spaces-spec.md). Everything is alpha, behind the
-`SPACES_ENABLED` wrangler var.
+Spec: [spaces-spec.md](./spaces-spec.md). On the spaces beta
+(`@atproto/space` 0.1.0, see below) since 2026-12-01, behind the
+`SPACES_ENABLED` wrangler var. Sections for earlier alphas are history.
 
 ## Implemented (2026-08-28)
 
@@ -37,7 +38,7 @@ Delivered as a stacked PR chain, bottom to top:
    entry; app-password exclusion via the `apf` session claim; wrangler v2
    migration (additive, ships everywhere).
 6. **Ops** (`spaces/ops`) — `pds spaces list|status|create|delete|members|
-   export|reset`; dashboard Spaces panel;
+export|reset`; dashboard Spaces panel;
    `gg.mk.experimental.getSpacesStatus` / `spacesReset` admin endpoints
    (mounted whenever the bindings exist, so reset works with the flag off
    or the schema outdated).
@@ -107,7 +108,7 @@ exemptions are the admin-only `RepoTakendown` / `RepoSuspended` /
   the engine, and the PDS fetching its own DID document to resolve its own
   `#atproto_pds`.
 
-### Packaging: the alpha is bundled
+### Packaging: the alpha is bundled (until the beta)
 
 `@atproto/space@1105` depends on the alpha `lex-cbor` / `lex-data` /
 `star`, each of which has a release that outranks
@@ -139,7 +140,7 @@ it renames most of the sync surface:
   (≤100, one commit, last entry wins, non-members ignored).
 - **Registration**: `registerNotify` / `unregisterNotify` /
   `notifySpaceDeleted` are gone. A syncer passes `notify: {endpoint,
-  token}` to `authorizeSpaceSync`; a new registration is confirmed by
+token}` to `authorizeSpaceSync`; a new registration is confirmed by
   calling the syncer's `confirmRegistration` (token + challenge in the body,
   no service auth, no redirects, 10s timeout) before the credential is
   issued, else `RegistrationNotConfirmed`. The registration is keyed
@@ -171,13 +172,13 @@ it renames most of the sync surface:
   `allowedApps` entries must be URIs; `publicWrite` no longer admits a
   member with `write: false`; `createSpace` / `getSpace` output `space`;
   `listSpaces` takes `spaceDid` and returns `{space, repoRev?, data?,
-  spaceRev?}`; `listRepoOps` returns the commit on every page, a cursor only
+spaceRev?}`; `listRepoOps` returns the commit on every page, a cursor only
   on a full page, `RepoNotFound` for a never-written repo; `listRecords`
   drops `reverse`, `listBlobs` drops `since`.
 - **oauth-scopes**: `SpacePermission#type` → `spaceType`, `allowsSpace`
   takes `(target, op)`, the named scope param is `spaceType`, declarations
   use `title`. oauth-provider exports its own `allowsSpace(permissions,
-  check)` so the PDS keeps the flat match shape.
+check)` so the PDS keeps the flat match shape.
 - **Schema version 3** (writer `removed_at`, re-keyed registrations,
   queue `policy` / `auth`): `pds spaces reset` again.
 
@@ -279,7 +280,7 @@ the best summary of what changed.
 - **App passwords**: refused with `400 InvalidToken` ("Bad token
   scope"), matching the reference (previously 403).
 - **importRepo scope**: read plus create/update/delete on `collection:
-  '*'`, which only a `space:` grant with `collection=*` satisfies (a
+'*'`, which only a `space:` grant with `collection=*` satisfies (a
   grant without `collection` allows no writes at all).
 - **Packaging**: `@atproto/space` depends on the stable
   `star@0.0.1` / `lex-cbor@0.1.11` / `lex-data@0.1.11` and on its alpha
@@ -322,35 +323,75 @@ from the Worker's `submitPlcOperation` and the CLI, never on genesis.
 It matters for Workers' shared egress IPs with every PDS publishing
 `#atproto_kem` keys at the beta.
 
-## Alpha sync process
+## Beta 0.1.0 (2026-12-01)
 
-Upstream cuts a build from `permissioned-data-alpha` most Thursdays. To
-move to a new one (the update loop from the space-conformance spec, #228):
+The beta shipped as ordinary stable releases on 2026-11-30 / 12-01, merged
+to atproto `main` as 209184efa (#6031): `@atproto/space` 0.1.0,
+`oauth-scopes` 0.6.0, `syntax` 0.8.0, `star` 0.1.0, `crypto` 0.5.9,
+`lex-schema` 0.4.0, and the reference `@atproto/pds` 0.6.1 /
+`dev-env` 0.7.29 with spaces built in. Diffed against 1124:
 
-1. **Find the build and its commit.** `npm view @atproto/space dist-tags`
-   for the version; the source commit is the last one on
-   `permissioned-data-alpha` before the build's timestamp (UTC). Read the
-   `.changeset/*.md` files on the branch: they describe every protocol
-   change.
+- **`@atproto/space`**: dist byte-identical; only dependency ranges moved
+  from exact alpha pins to `^` stable.
+- **Lexicons**: two descriptions added (`data` on `defs#repoWrite` and
+  `notifyRepoUpdate`), checked against the documents in `@atproto/api`
+  0.32.11 (no checkout of upstream from this environment, so
+  `vendor-lexicons` wasn't rerun; the two files were edited and
+  `MANIFEST.json` notes it). No wire change: URIs, tokens, MACs, STAR and
+  the space schema (version 4) are as at 1124, so no reset.
+- **`@atproto/syntax`**: the alpha's lenient reading of
+  `at://{did}/space/…` is gone (Cirrus never accepted it); a
+  `type: 'public' | 'space'` parse option; `isSpaceRefString` takes no
+  options.
+- **`@atproto/oauth-scopes`**: `SpacePermission`'s constructor now takes
+  `(authority, spaceType, …)` (Cirrus only uses `fromString`); new
+  `listSpacePermissions()`.
+- **Reference `importRepo`**: drops policy and member records from the
+  archive and, in the authority's own repo, republishes them from the
+  configuration `importSpaceMeta` set. Ported: `rpcImportRepo` filters
+  `PUBLISHED_COLLECTIONS` and applies the published creates in a second
+  commit in the same transaction.
+- **Reference notifications**: no `notifySpaceUpdate` deliveries while
+  the authority is deactivated or taken down; `notifyCredentialsRevoked`
+  rate-limited per sender (1500/h, 10k/day). Not ported (see Not done).
+- **Reference KEM migration**: a background job (`spaces-migration`)
+  publishes `#atproto_kem` for every existing account on Bluesky's PDSes,
+  replacing the alpha's `kem-key-backfill`.
+
+Packaging: the bundling that kept consumers off alpha ranges is gone.
+`@getcirrus/spaces` and `@getcirrus/space-conformance` list the `@atproto`
+packages as ordinary dependencies (spaces dist 540 KB → 141 KB). The
+alpha `minimumReleaseAgeExclude` entries and the Renovate rule are
+removed; pnpm 11 added exact-version exclusions for the beta releases,
+which can be dropped once they are older than a day. `ALPHA_BUILD` keeps
+its name and is now `"0.1.0"`.
+
+Matrix: recalibrated against `dev-env` 0.7.29 the same day, same
+partition as 1124 (`writes.delete-in-missing-space` pinned, the slow
+`notify.registration-expired` not run).
+
+## Upstream update process
+
+Spaces now ship in stable `@atproto` releases, so Renovate proposes the
+bumps. For a release that touches spaces (the update loop from the
+space-conformance spec, #228):
+
+1. **Read the release notes.** The CHANGELOGs of `@atproto/space`,
+   `syntax`, `oauth-scopes` and `pds` describe every protocol change.
 2. **Re-vendor lexicons.** Check out that commit and run
    `pnpm --filter @getcirrus/space-conformance vendor-lexicons <absolute path to checkout>`.
    The lexicon diff, through check citations, names the affected checks;
    the coverage test names any new method or error without a MUST check.
-3. **Bump pins in lockstep**: every `0.0.0-spaces-alpha-*` in package
-   manifests and the `pnpm-workspace.yaml` overrides. Check each alpha
-   package in the new tree for a release that outranks the alpha range
-   (bare `0.0.0`, or a prerelease sorting after `spaces-alpha`); add an
-   override for any new one.
+3. **Bump the ranges** together across the packages that use them.
 4. **Diff the upstream packages** (`npm pack` both builds of
    `@atproto/space`, `oauth-scopes`, `syntax`) and implement the changes
    in the engine, PDS and oauth-provider, with tests.
 5. **Recalibrate**: run the conformance suite against the reference
    (`pnpm --filter @getcirrus/space-conformance-matrix test`), re-pin the
-   partition and update the matrix README's divergence table and its alpha
-   version. If a build can't be onboarded, leave pins and suite on the old
-   build and say so, rather than letting the matrix rot.
-6. **Check the bundle** (above), update this plan and the docs, and add a
-   changeset.
+   partition and update the matrix README's divergence table and its
+   version, and `ALPHA_BUILD`. If a release can't be onboarded, hold the
+   ranges and say so, rather than letting the matrix rot.
+6. Update this plan and the docs, and add a changeset.
 
 ## Not done / next
 
@@ -383,9 +424,10 @@ move to a new one (the update loop from the space-conformance spec, #228):
   state; only deactivation (`RepoDeactivated`) is enforced.
 - Standalone host package (S9): the engine boundary is in place; no
   package yet.
-- Alpha deps (`@atproto/space`, `@atproto/oauth-scopes` at
-  `0.0.0-spaces-alpha-20261124235736`) follow the sync process above;
-  Renovate is configured to leave them alone.
+- Beta reference behaviour not ported: suppressing notification
+  delivery while the operator's account is deactivated (Cirrus refuses
+  credentials and `listWriters` then, but the alarm still delivers), and
+  the per-sender rate limit on `notifyCredentialsRevoked`.
 
 ## Implementation notes (non-obvious)
 
@@ -417,3 +459,10 @@ move to a new one (the update loop from the space-conformance spec, #228):
 - Deleted spaces read as `SpaceNotFound`, never-written spaces as
   `RepoNotFound`; `authorizeSpaceSync` alone answers `SpaceDeleted`
   (tombstone retained in the space DO).
+- A space request refused for scope answers 403 `InsufficientScope` with
+  `Missing required scope: space:…`, the narrowest scope that would cover
+  it, as the `repo:` / `blob:` refusals name theirs. `spaceScopeNeededFor`
+  in the engine writes it the way `SpacePermission.scopeNeededFor` does
+  (the reference's `ScopeMissingError` carries the same string); the
+  engine can't call that itself, since the host's `allowsSpace` only
+  answers yes or no.

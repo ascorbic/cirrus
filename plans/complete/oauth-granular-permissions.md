@@ -64,6 +64,7 @@ Smallest shippable step. Bluesky shipped granular scopes before permission sets,
 5. **Consent UI** (`ui.ts:198`):
    - Replace the hardcoded switch in `getScopeDescriptions` with iteration over `ScopesSet` rendering per-resource human strings (e.g. "Create posts in app.bsky.feed.post", "Call app.bsky.feed.getTimeline on api.bsky.app").
    - Group by resource type for readability.
+   - **High-risk acknowledgement** (added later): `findHighRiskGrants()` in `scopes.ts` flags `space:` scopes with `authority=*` (`member-spaces`) and `identity:*` (`identity`). The consent UI renders a red callout with a `required` `acknowledge_risk` checkbox per grant; Deny has `formnovalidate`. `handleAuthorizePost` and `handlePasskeyAuth` (`acknowledgedRisks` in the JSON body) refuse to issue a code unless every flagged grant was acknowledged. `include:` scopes aren't inspected because permission sets only expand to `repo:`/`rpc:`. Consent layout is review-then-approve: callouts, then the permission list, then actions. With a passkey, "Allow with passkey" is the primary action (the ceremony is the approval), disabled until every box is ticked and `data-blocked` when a permission set fails to resolve; the password route sits in a `<details>` ("Use password instead", open after an error) with "Sign in and allow". Without a passkey, the password field shows directly. Deny lives in a separate `deny-form` (via the button's `form` attribute) so it is never the main form's default button and never trips validation. Chose this over separate sign-in/consent views because the PDS has no `getCurrentUser` session, so two views would mean two screens on every authorization. Inspired by the reference PDS's "This app wants every private space you're in" warning.
 
 6. **PDS integration** — three callsites:
    - `packages/pds/src/middleware/auth.ts:37` — `requireAuth` doesn't currently scope-check; it just stashes `tokenData.scope` on context. Leave that intact, but add an optional `requireAuth({ scope: ... })` factory variant for routes that need granular checks.
@@ -71,7 +72,7 @@ Smallest shippable step. Bluesky shipped granular scopes before permission sets,
    - `packages/pds/src/xrpc-proxy.ts:152` — when forwarding to AppView, gate per-`lxm` against `rpc` scopes (with the AppView's DID as `aud`); fall back to `transition:generic` if any of those is held.
 
 7. **Per-endpoint enforcement** in `packages/pds/src/index.ts`:
-   - `com.atproto.repo.createRecord` / `putRecord` / `deleteRecord` / `applyWrites` — assert `repo` permission for the collection in the request body.
+   - `com.atproto.repo.createRecord` / `putRecord` / `deleteRecord` / `applyWrites` — assert `repo` permission for the collection in the request body. `putRecord` asserts both `create` and `update` whether or not the record exists, as the reference PDS does, because it creates the record when the rkey is new.
    - `com.atproto.repo.uploadBlob` — assert `blob` for the request's content-type.
    - `com.atproto.server.updateEmail` — assert `account:email?action=manage`.
    - Account-mgmt endpoints (deactivate/activate/delete) — assert `account:repo?action=manage`.

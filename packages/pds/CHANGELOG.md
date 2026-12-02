@@ -1,5 +1,26 @@
 # @getcirrus/pds
 
+## 0.20.2
+
+### Patch Changes
+
+- [#270](https://github.com/ascorbic/cirrus/pull/270) [`fc61a2b`](https://github.com/ascorbic/cirrus/commit/fc61a2b9d140be8919a4955b93f294d8ab5c9312) Thanks [@Saeris](https://github.com/Saeris)! - `com.atproto.repo.putRecord` from an OAuth app now needs both the `create` and `update` actions on the collection, as on the reference PDS. It used to check only `update`, so an app granted `repo:<collection>?action=update` could create new records by putting to a new record key. An app that asked only for `update` and relied on `putRecord` to create records is now refused with `InsufficientScope` and must ask for `create` as well. Apps using `transition:generic`, app passwords and the Bluesky app are not affected.
+
+- [#268](https://github.com/ascorbic/cirrus/pull/268) [`be38b5b`](https://github.com/ascorbic/cirrus/commit/be38b5bf0ffac335340f85f150af208b65faf8ca) Thanks [@Saeris](https://github.com/Saeris)! - `com.atproto.identity.resolveHandle` now resolves any handle itself, by DNS TXT record and then `/.well-known/atproto-did`, as the reference PDS can. Handles other than your own used to be forwarded to the Bluesky AppView, so an OAuth app could only resolve them through your PDS if it had asked for an `rpc:com.atproto.identity.resolveHandle?aud=did:web:api.bsky.app#bsky_appview` permission, which no other PDS requires. A handle that does not resolve now returns `400 InvalidRequest` from the PDS instead of the AppView's response.
+
+- [#267](https://github.com/ascorbic/cirrus/pull/267) [`8e003a8`](https://github.com/ascorbic/cirrus/commit/8e003a8e3a9acec89bb8454b03468777e6f0730a) Thanks [@Saeris](https://github.com/Saeris)! - Space requests refused because an OAuth token lacks a `space:` scope now say which scope would allow them, as `repo:` and `blob:` refusals already do. The 403 `InsufficientScope` message changes from "Token does not cover this space operation" (and, for `getDelegationToken`, "Token does not cover reading this space") to, for example, `Missing required scope: space:com.example.room?authority=did:plc:…&skey=…&collection=com.example.message&action=create`.
+
+- [#274](https://github.com/ascorbic/cirrus/pull/274) [`cf46385`](https://github.com/ascorbic/cirrus/commit/cf463857d24b0219856d7497fd4ee4673a5b89ad) Thanks [@ascorbic](https://github.com/ascorbic)! - Move spaces to the atproto spaces beta (`@atproto/space` 0.1.0, released as stable `@atproto` packages).
+  
+  The beta is wire-compatible with the 2026-11-24 alpha: space URIs, tokens, MACs, archives and the stored space data are unchanged. Upgrading needs no `pds spaces reset`. Your spaces, members and KEM key carry over, and you don't need to change any config.
+  
+  - `com.atproto.space.importRepo` no longer takes policy and member records (`com.atproto.space.policy`, `com.atproto.memberspace.member`) from the imported archive. When you import a space you own, they are published again from the space's configuration, as set by `importSpaceMeta`. This matches the reference PDS.
+  - `@getcirrus/spaces` and `@getcirrus/space-conformance` now depend on `@atproto/space`, `@atproto/crypto` and the `@atproto/lex-*` packages as normal dependencies instead of bundling pinned alpha builds, and `@getcirrus/oauth-provider` uses `@atproto/oauth-scopes` 0.6.0. Projects that install with pnpm 11 may see these `@atproto` releases added to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` while they are less than a day old; that is expected.
+  - `ALPHA_BUILD` in `@getcirrus/space-conformance` is now `"0.1.0"`, the `@atproto/space` release the suite is calibrated against.
+- Updated dependencies [[`7180315`](https://github.com/ascorbic/cirrus/commit/71803152785d3d467fc67a1a975878c5fbaedccd), [`8e003a8`](https://github.com/ascorbic/cirrus/commit/8e003a8e3a9acec89bb8454b03468777e6f0730a), [`cf46385`](https://github.com/ascorbic/cirrus/commit/cf463857d24b0219856d7497fd4ee4673a5b89ad)]:
+  - @getcirrus/oauth-provider@0.8.0
+  - @getcirrus/spaces@0.3.0
+
 ## 0.20.1
 
 ### Patch Changes

@@ -495,7 +495,7 @@ See [Cloudflare's data location documentation](https://developers.cloudflare.com
 
 | Endpoint                                       | Description                              |
 | ---------------------------------------------- | ---------------------------------------- |
-| `GET /xrpc/com.atproto.identity.resolveHandle` | Resolve handle to DID (local or proxied) |
+| `GET /xrpc/com.atproto.identity.resolveHandle` | Resolve handle to DID (local, then DNS or HTTPS) |
 
 ### Actor Preferences
 

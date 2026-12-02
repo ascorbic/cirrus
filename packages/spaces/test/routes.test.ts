@@ -68,7 +68,9 @@ const syncerTokens = new Map<string, string>();
 function makeHost(overrides: Partial<SpaceRoutesHost> = {}): {
 	host: SpaceRoutesHost;
 	outbound: OutboundCall[];
-	setOutboundResponse(fn: (url: string, init?: RequestInit) => Response | null): void;
+	setOutboundResponse(
+		fn: (url: string, init?: RequestInit) => Response | null,
+	): void;
 } {
 	const outbound: OutboundCall[] = [];
 	let responder: (url: string, init?: RequestInit) => Response | null = () =>
@@ -146,7 +148,7 @@ function makeHost(overrides: Partial<SpaceRoutesHost> = {}): {
 		// init is validated by building a Request (so redirect: "error" throws,
 		// as pinned by the "platform assumptions" test), and a 3xx is followed
 		// unless redirect is "manual".
-		outboundFetch: (async function stubFetch(
+		outboundFetch: async function stubFetch(
 			input: RequestInfo | URL,
 			init?: RequestInit,
 			hops = 0,
@@ -172,7 +174,7 @@ function makeHost(overrides: Partial<SpaceRoutesHost> = {}): {
 				return stubFetch(new URL(location, url).toString(), init, hops + 1);
 			}
 			return res;
-		}) as typeof fetch,
+		} as typeof fetch,
 		...overrides,
 	};
 	return {
@@ -254,7 +256,12 @@ async function createRecord(
 	return (await res.json()) as { uri: string; cid: string };
 }
 
-async function putMember(space: string, did: string, read = true, write = true) {
+async function putMember(
+	space: string,
+	did: string,
+	read = true,
+	write = true,
+) {
 	const res = await post("/xrpc/com.atproto.memberspace.putMembers", {
 		space,
 		members: [{ did, read, write }],
@@ -481,7 +488,11 @@ describe("space routes: personal data (S1)", () => {
 	it("emits at:space/ URIs and refuses the old at://{did}/space/ form in params", async () => {
 		const space = await createSpace();
 		expect(space.startsWith(`at:space/${OPERATOR}/app.bsky.group/`)).toBe(true);
-		await createRecord(space, { $type: "app.bsky.feed.post", text: "x" }, "old");
+		await createRecord(
+			space,
+			{ $type: "app.bsky.feed.post", text: "x" },
+			"old",
+		);
 		const legacy = space.replace(/^at:space\/([^/]+)\//, "at://$1/space/");
 		const path = (s: string) =>
 			`/xrpc/com.atproto.space.getRecord?space=${q(s)}&repo=${OPERATOR}&collection=app.bsky.feed.post&rkey=old`;
@@ -493,7 +504,11 @@ describe("space routes: personal data (S1)", () => {
 
 	it("refuses an unauthenticated getRecord", async () => {
 		const space = await createSpace();
-		await createRecord(space, { $type: "app.bsky.feed.post", text: "x" }, "aaa");
+		await createRecord(
+			space,
+			{ $type: "app.bsky.feed.post", text: "x" },
+			"aaa",
+		);
 		const res = await get(
 			`/xrpc/com.atproto.space.getRecord?space=${q(space)}&repo=${OPERATOR}&collection=app.bsky.feed.post&rkey=aaa`,
 			{},
@@ -701,7 +716,11 @@ describe("platform assumptions", () => {
 describe("space routes: credentials (S5)", () => {
 	it("issues credentials to members, binds them to the request key and refuses others as SpaceNotFound", async () => {
 		const space = await createSpace();
-		await createRecord(space, { $type: "app.bsky.feed.post", text: "hi" }, "r1");
+		await createRecord(
+			space,
+			{ $type: "app.bsky.feed.post", text: "hi" },
+			"r1",
+		);
 
 		const denied = await obtainCredential(space, {
 			user: { did: BOB, keypair: bobKeypair },
@@ -745,7 +764,11 @@ describe("space routes: credentials (S5)", () => {
 			headers: res.headers,
 		});
 		const exposed = res.headers.get("access-control-expose-headers") ?? "";
-		for (const header of ["atproto-space-record", "signature-input", "signature"]) {
+		for (const header of [
+			"atproto-space-record",
+			"signature-input",
+			"signature",
+		]) {
 			expect(exposed).toContain(header);
 		}
 		expect(res.headers.get("vary")).toContain("Accept-Signature");
@@ -807,7 +830,11 @@ describe("space routes: credentials (S5)", () => {
 		expect(anon.body.error).toBe("SpaceNotFound");
 
 		const open = await createSpace({ ...MEMBERSPACE, publicRead: true });
-		await createRecord(open, { $type: "app.bsky.feed.post", text: "public" }, "p");
+		await createRecord(
+			open,
+			{ $type: "app.bsky.feed.post", text: "public" },
+			"p",
+		);
 		const { credential, key, status, body } = await obtainCredential(open);
 		expect(status).toBe(200);
 		// The authority's own write sequenced the space.
@@ -965,9 +992,9 @@ describe("space routes: credentials (S5)", () => {
 			expect(params.get("space")).toBe(space);
 			expect(params.get("repo")).toBe(BOB);
 			expect(params.has("access")).toBe(false);
-			expect(
-				new Headers(check.init?.headers).get("Authorization"),
-			).toMatch(/^Bearer /);
+			expect(new Headers(check.init?.headers).get("Authorization")).toMatch(
+				/^Bearer /,
+			);
 
 			// Without a delegation token, the app is asked with no repo.
 			const anon = await obtainCredential(space);
@@ -1019,8 +1046,9 @@ describe("space routes: notification registration", () => {
 		syncerTokens.set(space, token);
 		const notify = { endpoint: SYNCER, token };
 
-		const before = outbound.filter((c) => c.url.includes("confirmRegistration"))
-			.length;
+		const before = outbound.filter((c) =>
+			c.url.includes("confirmRegistration"),
+		).length;
 		const first = await obtainCredential(space, { notify });
 		expect(first.status).toBe(200);
 		const confirms = () =>
@@ -1071,7 +1099,13 @@ describe("space routes: notification registration", () => {
 		const t = Date.now();
 		expect(
 			(
-				await notifyRepoUpdate(space, BOB, bobKeypair, tidAt(t - 2000), repoData(1))
+				await notifyRepoUpdate(
+					space,
+					BOB,
+					bobKeypair,
+					tidAt(t - 2000),
+					repoData(1),
+				)
 			).status,
 		).toBe(200);
 		expect(
@@ -1084,16 +1118,22 @@ describe("space routes: notification registration", () => {
 		).toBe(200);
 
 		const updates = (await queued(space)).filter((item) =>
-			["com.atproto.space.defs#repoWrite", "com.atproto.space.defs#repoRemoved"].includes(
-				(item.body.update as { $type: string }).$type,
-			),
+			[
+				"com.atproto.space.defs#repoWrite",
+				"com.atproto.space.defs#repoRemoved",
+			].includes((item.body.update as { $type: string }).$type),
 		);
 		expect(updates.map((u) => u.lxm)).toEqual([
 			"com.atproto.space.notifySpaceUpdate",
 			"com.atproto.space.notifySpaceUpdate",
 		]);
 		const [write, removed] = updates.map(
-			(u) => u.body as { space: string; token: string; update: Record<string, unknown> },
+			(u) =>
+				u.body as {
+					space: string;
+					token: string;
+					update: Record<string, unknown>;
+				},
 		);
 		expect(write!.space).toBe(space);
 		expect(write!.token).toBe(token);
@@ -1205,8 +1245,11 @@ describe("space routes: outbound calls don't follow redirects", () => {
 			publicRead: true,
 			allowedApps: [clientId],
 		});
-		const { host: attestHost, outbound: calls, setOutboundResponse: respond } =
-			makeHost();
+		const {
+			host: attestHost,
+			outbound: calls,
+			setOutboundResponse: respond,
+		} = makeHost();
 		const clientJwk = { ...jwk.bareJwk, kid: jwk.kid, alg: "ES256" };
 		respond((url) =>
 			url === clientId
@@ -1377,8 +1420,18 @@ describe("space routes: sync (S2-S4)", () => {
 		// One collection NSID prefixes another: (collection, rkey) order and
 		// byte order of the record path disagree, and the archive needs the
 		// latter.
-		await createRecord(space, { $type: "app.bsky.feed.post", text: "1" }, "z", "app.bsky.feed");
-		await createRecord(space, { $type: "app.bsky.feed.post", text: "2" }, "a", "app.bsky.feed.post");
+		await createRecord(
+			space,
+			{ $type: "app.bsky.feed.post", text: "1" },
+			"z",
+			"app.bsky.feed",
+		);
+		await createRecord(
+			space,
+			{ $type: "app.bsky.feed.post", text: "2" },
+			"a",
+			"app.bsky.feed.post",
+		);
 		for (let i = 0; i < 3; i++) {
 			await createRecord(space, { $type: "app.bsky.feed.post", text: `n${i}` });
 		}
@@ -1412,7 +1465,15 @@ describe("space routes: sync (S2-S4)", () => {
 
 		const t = Date.now();
 		expect(
-			(await notifyRepoUpdate(space, BOB, bobKeypair, tidAt(t - 3000), repoData(1))).status,
+			(
+				await notifyRepoUpdate(
+					space,
+					BOB,
+					bobKeypair,
+					tidAt(t - 3000),
+					repoData(1),
+				)
+			).status,
 		).toBe(200);
 		expect(
 			(
@@ -1428,7 +1489,15 @@ describe("space routes: sync (S2-S4)", () => {
 		).toBe(200);
 		// Stale: does not advance.
 		expect(
-			(await notifyRepoUpdate(space, BOB, bobKeypair, tidAt(t - 4000), repoData(9))).status,
+			(
+				await notifyRepoUpdate(
+					space,
+					BOB,
+					bobKeypair,
+					tidAt(t - 4000),
+					repoData(9),
+				)
+			).status,
 		).toBe(200);
 
 		const list = async (params: string) =>
@@ -1473,22 +1542,41 @@ describe("space routes: sync (S2-S4)", () => {
 	it("refuses unauthorised, mismatched and future notifyRepoUpdates", async () => {
 		const space = await createSpace();
 		const now = Date.now();
-		const stranger = await notifyRepoUpdate(space, BOB, bobKeypair, tidAt(now), repoData(1));
+		const stranger = await notifyRepoUpdate(
+			space,
+			BOB,
+			bobKeypair,
+			tidAt(now),
+			repoData(1),
+		);
 		await expectForbidden(stranger, NOT_AUTHORIZED);
 
 		await putMember(space, BOB, true, false);
-		const readOnly = await notifyRepoUpdate(space, BOB, bobKeypair, tidAt(now), repoData(1));
+		const readOnly = await notifyRepoUpdate(
+			space,
+			BOB,
+			bobKeypair,
+			tidAt(now),
+			repoData(1),
+		);
 		await expectForbidden(readOnly, NOT_AUTHORIZED);
 
 		// Under publicWrite, a member denied write stays excluded.
 		const open = await createSpace({ ...MEMBERSPACE, publicWrite: true });
 		await putMember(open, CAROL, true, false);
 		await expectForbidden(
-			await notifyRepoUpdate(open, CAROL, carolKeypair, tidAt(now), repoData(1)),
+			await notifyRepoUpdate(
+				open,
+				CAROL,
+				carolKeypair,
+				tidAt(now),
+				repoData(1),
+			),
 			NOT_AUTHORIZED,
 		);
 		expect(
-			(await notifyRepoUpdate(open, BOB, bobKeypair, tidAt(now), repoData(1))).status,
+			(await notifyRepoUpdate(open, BOB, bobKeypair, tidAt(now), repoData(1)))
+				.status,
 		).toBe(200);
 		const future = await notifyRepoUpdate(
 			open,
@@ -1517,7 +1605,12 @@ describe("space routes: sync (S2-S4)", () => {
 		);
 		const impersonation = await post(
 			"/xrpc/com.atproto.space.notifyRepoUpdate",
-			{ space: open, repo: BOB, repoRev: tidAt(now + 2), data: { $bytes: "AA==" } },
+			{
+				space: open,
+				repo: BOB,
+				repoRev: tidAt(now + 2),
+				data: { $bytes: "AA==" },
+			},
 			{ Authorization: `Bearer ${token}` },
 		);
 		await expectForbidden(impersonation, /iss does not match the repo/);
@@ -1546,14 +1639,23 @@ describe("space routes: sync (S2-S4)", () => {
 		});
 		await vi.waitFor(() => expect(outbound.length).toBeGreaterThan(before));
 		const call = outbound[outbound.length - 1]!;
-		expect(call.url).toBe("https://bob.test/xrpc/com.atproto.space.notifyRepoUpdate");
+		expect(call.url).toBe(
+			"https://bob.test/xrpc/com.atproto.space.notifyRepoUpdate",
+		);
 		const body = JSON.parse(String(call.init!.body)) as Record<string, unknown>;
-		expect(Object.keys(body).sort()).toEqual(["data", "repo", "repoRev", "space"]);
+		expect(Object.keys(body).sort()).toEqual([
+			"data",
+			"repo",
+			"repoRev",
+			"space",
+		]);
 		expect(body.repo).toBe(OPERATOR);
 		expect((await stub.rpcStatus()).queuedNotifications).toBe(0);
 
 		setOutboundResponse((url) =>
-			url.includes("notifyRepoUpdate") ? new Response("down", { status: 503 }) : null,
+			url.includes("notifyRepoUpdate")
+				? new Response("down", { status: 503 })
+				: null,
 		);
 		try {
 			for (const rkey of ["w2", "w3"]) {
@@ -1634,8 +1736,12 @@ describe("space routes: lifecycle and management", () => {
 		await obtainCredential(space, { notify: { endpoint: SYNCER, token } });
 		await putMember(space, BOB);
 
-		expect((await post("/xrpc/com.atproto.space.deleteSpace", { space })).status).toBe(200);
-		expect((await post("/xrpc/com.atproto.space.deleteSpace", { space })).status).toBe(200);
+		expect(
+			(await post("/xrpc/com.atproto.space.deleteSpace", { space })).status,
+		).toBe(200);
+		expect(
+			(await post("/xrpc/com.atproto.space.deleteSpace", { space })).status,
+		).toBe(200);
 		const read = await get(
 			`/xrpc/com.atproto.space.getRecord?space=${q(space)}&repo=${OPERATOR}&collection=app.bsky.feed.post&rkey=x`,
 		);
@@ -1661,7 +1767,9 @@ describe("space routes: lifecycle and management", () => {
 		const space = await createSpace();
 		await putMember(space, BOB);
 		const getSpace = async () =>
-			(await (await get(`/xrpc/com.atproto.space.getSpace?space=${q(space)}`)).json()) as {
+			(await (
+				await get(`/xrpc/com.atproto.space.getSpace?space=${q(space)}`)
+			).json()) as {
 				space: string;
 				policy: Record<string, unknown>;
 			};
@@ -1685,7 +1793,9 @@ describe("space routes: lifecycle and management", () => {
 		).toBe(200);
 		expect((await getSpace()).policy.publicRead).toBe(true);
 		expect((await getSpace()).policy.extra).toBeUndefined();
-		const members = await get(`/xrpc/com.atproto.memberspace.listMembers?space=${q(space)}`);
+		const members = await get(
+			`/xrpc/com.atproto.memberspace.listMembers?space=${q(space)}`,
+		);
 		expect(((await members.json()) as { members: unknown[] }).members).toEqual([
 			{ did: BOB, read: true, write: true },
 		]);
@@ -1697,11 +1807,20 @@ describe("space routes: lifecycle and management", () => {
 		expect((await getSpace()).policy).toEqual({
 			$type: "com.atproto.personalspace.policy",
 		});
-		const mismatch = await get(`/xrpc/com.atproto.memberspace.listMembers?space=${q(space)}`);
+		const mismatch = await get(
+			`/xrpc/com.atproto.memberspace.listMembers?space=${q(space)}`,
+		);
 		expect(await errorOf(mismatch)).toBe("PolicyMismatch");
-		await post("/xrpc/com.atproto.space.updateSpace", { space, policy: MEMBERSPACE });
-		const after = await get(`/xrpc/com.atproto.memberspace.listMembers?space=${q(space)}`);
-		expect(((await after.json()) as { members: unknown[] }).members).toEqual([]);
+		await post("/xrpc/com.atproto.space.updateSpace", {
+			space,
+			policy: MEMBERSPACE,
+		});
+		const after = await get(
+			`/xrpc/com.atproto.memberspace.listMembers?space=${q(space)}`,
+		);
+		expect(((await after.json()) as { members: unknown[] }).members).toEqual(
+			[],
+		);
 	});
 
 	it("batches member changes in one commit", async () => {
@@ -1716,15 +1835,21 @@ describe("space routes: lifecycle and management", () => {
 		});
 		expect(put.status).toBe(200);
 		const listed = async () =>
-			((await (
-				await get(`/xrpc/com.atproto.memberspace.listMembers?space=${q(space)}`)
-			).json()) as { members: Array<{ did: string; write: boolean }> }).members;
+			(
+				(await (
+					await get(
+						`/xrpc/com.atproto.memberspace.listMembers?space=${q(space)}`,
+					)
+				).json()) as { members: Array<{ did: string; write: boolean }> }
+			).members;
 		expect(await listed()).toEqual([
 			{ did: BOB, read: true, write: false },
 			{ did: CAROL, read: true, write: true },
 		]);
 		const ops = (await (
-			await get(`/xrpc/com.atproto.space.listRepoOps?space=${q(space)}&repo=${OPERATOR}`)
+			await get(
+				`/xrpc/com.atproto.space.listRepoOps?space=${q(space)}&repo=${OPERATOR}`,
+			)
 		).json()) as { ops: Array<{ rev: string }> };
 		// Both member records, one commit.
 		expect(new Set(ops.ops.map((op) => op.rev)).size).toBe(1);
@@ -1828,13 +1953,15 @@ describe("space routes: lifecycle and management", () => {
 			const res = await get(
 				`/xrpc/com.atproto.space.listRecords?space=${q(space)}&repo=${OPERATOR}`,
 			);
-			return ((await res.json()) as {
-				records: Array<{
-					collection: string;
-					rkey: string;
-					value: Record<string, unknown>;
-				}>;
-			}).records.reverse();
+			return (
+				(await res.json()) as {
+					records: Array<{
+						collection: string;
+						rkey: string;
+						value: Record<string, unknown>;
+					}>;
+				}
+			).records.reverse();
 		};
 		let records = await list();
 		expect(records.map((r) => `${r.collection}/${r.rkey}`)).toEqual([
@@ -1857,11 +1984,16 @@ describe("space routes: lifecycle and management", () => {
 			policy: { ...MEMBERSPACE, publishPolicy: true },
 		});
 		records = await list();
-		expect(records.map((r) => r.collection)).toEqual(["com.atproto.space.policy"]);
+		expect(records.map((r) => r.collection)).toEqual([
+			"com.atproto.space.policy",
+		]);
 	});
 
 	it("lists the operator's spaces with its repo state and the space revision", async () => {
-		const space = await createSpace({ ...MEMBERSPACE, publicRead: true }, "app.bsky.listtest");
+		const space = await createSpace(
+			{ ...MEMBERSPACE, publicRead: true },
+			"app.bsky.listtest",
+		);
 		await createRecord(space, { $type: "app.bsky.feed.post", text: "x" }, "x");
 		const res = await get(
 			`/xrpc/com.atproto.space.listSpaces?spaceType=app.bsky.listtest&spaceDid=${OPERATOR}`,
@@ -1887,34 +2019,61 @@ describe("space routes: lifecycle and management", () => {
 		const space = await createSpace({ ...MEMBERSPACE, publishPolicy: true });
 		await putMember(space, BOB, true, false);
 		await putMember(space, CAROL);
-		await notifyRepoUpdate(space, CAROL, carolKeypair, tidAt(Date.now() - 1000), repoData(7));
-		await createRecord(space, { $type: "app.bsky.feed.post", text: "keep me" }, "k");
+		await notifyRepoUpdate(
+			space,
+			CAROL,
+			carolKeypair,
+			tidAt(Date.now() - 1000),
+			repoData(7),
+		);
+		await createRecord(
+			space,
+			{ $type: "app.bsky.feed.post", text: "keep me" },
+			"k",
+		);
 
-		const meta = await get(`/xrpc/com.atproto.space.exportSpaceMeta?space=${q(space)}`);
+		const meta = await get(
+			`/xrpc/com.atproto.space.exportSpaceMeta?space=${q(space)}`,
+		);
 		expect(meta.status).toBe(200);
 		expect(meta.headers.get("content-type")).toBe(STAR);
 		const metaBytes = new Uint8Array(await meta.arrayBuffer());
-		const repo = await get(`/xrpc/com.atproto.space.getRepo?space=${q(space)}&repo=${OPERATOR}`);
+		const repo = await get(
+			`/xrpc/com.atproto.space.getRepo?space=${q(space)}&repo=${OPERATOR}`,
+		);
 		const repoBytes = new Uint8Array(await repo.arrayBuffer());
 
 		await post("/xrpc/com.atproto.space.deleteSpace", { space });
 
 		// The authority's repo can't arrive before its space.
-		const early = await postStar("/xrpc/com.atproto.space.importRepo", repoBytes);
+		const early = await postStar(
+			"/xrpc/com.atproto.space.importRepo",
+			repoBytes,
+		);
 		expect(await errorOf(early)).toBe("SpaceNotFound");
 
 		// The STAR media type is required.
-		const wrongType = await app.request("/xrpc/com.atproto.space.importSpaceMeta", {
-			method: "POST",
-			headers: { ...SESSION, "Content-Type": "application/octet-stream" },
-			body: metaBytes,
-		});
+		const wrongType = await app.request(
+			"/xrpc/com.atproto.space.importSpaceMeta",
+			{
+				method: "POST",
+				headers: { ...SESSION, "Content-Type": "application/octet-stream" },
+				body: metaBytes,
+			},
+		);
 		expect(wrongType.status).toBe(400);
 
-		expect((await postStar("/xrpc/com.atproto.space.importSpaceMeta", metaBytes)).status).toBe(200);
-		expect((await postStar("/xrpc/com.atproto.space.importRepo", repoBytes)).status).toBe(200);
+		expect(
+			(await postStar("/xrpc/com.atproto.space.importSpaceMeta", metaBytes))
+				.status,
+		).toBe(200);
+		expect(
+			(await postStar("/xrpc/com.atproto.space.importRepo", repoBytes)).status,
+		).toBe(200);
 
-		const members = await get(`/xrpc/com.atproto.memberspace.listMembers?space=${q(space)}`);
+		const members = await get(
+			`/xrpc/com.atproto.memberspace.listMembers?space=${q(space)}`,
+		);
 		expect(((await members.json()) as { members: unknown[] }).members).toEqual([
 			{ did: BOB, read: true, write: false },
 			{ did: CAROL, read: true, write: true },
@@ -1922,7 +2081,9 @@ describe("space routes: lifecycle and management", () => {
 		const record = await get(
 			`/xrpc/com.atproto.space.getRecord?space=${q(space)}&repo=${OPERATOR}&collection=app.bsky.feed.post&rkey=k`,
 		);
-		expect(((await record.json()) as { value: { text: string } }).value.text).toBe("keep me");
+		expect(
+			((await record.json()) as { value: { text: string } }).value.text,
+		).toBe("keep me");
 		const { credential, key } = await obtainCredential(space, {
 			user: { did: CAROL, keypair: carolKeypair },
 		});
@@ -1931,13 +2092,165 @@ describe("space routes: lifecycle and management", () => {
 			credential,
 			key,
 		);
-		const writers = ((await res.json()) as { repos: Array<{ repo: string }> }).repos.map(
-			(r) => r.repo,
-		);
+		const writers = (
+			(await res.json()) as { repos: Array<{ repo: string }> }
+		).repos.map((r) => r.repo);
 		expect(writers).toContain(CAROL);
 
-		const garbage = await postStar("/xrpc/com.atproto.space.importSpaceMeta", new Uint8Array([1, 2, 3]));
+		const garbage = await postStar(
+			"/xrpc/com.atproto.space.importSpaceMeta",
+			new Uint8Array([1, 2, 3]),
+		);
 		expect(await errorOf(garbage)).toBe("InvalidSpaceMeta");
+	});
+
+	it("importRepo republishes the authority's policy and member records from its config", async () => {
+		const space = await createSpace({
+			...MEMBERSPACE,
+			publishPolicy: true,
+			publishMembers: true,
+		});
+		await putMember(space, BOB, true, false);
+		const meta = await get(
+			`/xrpc/com.atproto.space.exportSpaceMeta?space=${q(space)}`,
+		);
+		const metaBytes = new Uint8Array(await meta.arrayBuffer());
+		await post("/xrpc/com.atproto.space.deleteSpace", { space });
+		expect(
+			(await postStar("/xrpc/com.atproto.space.importSpaceMeta", metaBytes))
+				.status,
+		).toBe(200);
+
+		// An archive whose policy and member records disagree with the
+		// space's configuration: a forged member, BOB with write access and a
+		// policy record for another policy.
+		const records = [
+			{
+				collection: "app.bsky.feed.post",
+				rkey: "k",
+				value: { $type: "app.bsky.feed.post", text: "keep me" },
+			},
+			{
+				collection: "com.atproto.memberspace.member",
+				rkey: BOB,
+				value: {
+					$type: "com.atproto.memberspace.member",
+					read: true,
+					write: true,
+				},
+			},
+			{
+				collection: "com.atproto.memberspace.member",
+				rkey: CAROL,
+				value: {
+					$type: "com.atproto.memberspace.member",
+					read: true,
+					write: true,
+				},
+			},
+			{
+				collection: "com.atproto.space.policy",
+				rkey: "self",
+				value: {
+					$type: "com.atproto.space.policy",
+					policy: { $type: "com.atproto.personalspace.policy" },
+				},
+			},
+		].map((r) => ({ ...r, bytes: encode(r.value) }));
+		const hash = new LtHash();
+		for (const r of records) {
+			hash.add(
+				`${r.collection}/${r.rkey}/${(await cidForCbor(r.bytes)).toString()}`,
+			);
+		}
+		const archive = await starArchive(
+			{
+				ver: 1,
+				repo: OPERATOR,
+				space: space as never,
+				rev: tidAt(Date.now()) as never,
+				data: hash.digest(),
+			},
+			records,
+		);
+		expect(
+			(await postStar("/xrpc/com.atproto.space.importRepo", archive)).status,
+		).toBe(200);
+
+		const res = await get(
+			`/xrpc/com.atproto.space.listRecords?space=${q(space)}&repo=${OPERATOR}`,
+		);
+		const listed = (
+			(await res.json()) as {
+				records: Array<{
+					collection: string;
+					rkey: string;
+					value: Record<string, unknown>;
+				}>;
+			}
+		).records;
+		const byKey = Object.fromEntries(
+			listed.map((r) => [`${r.collection}/${r.rkey}`, r.value]),
+		);
+		expect(Object.keys(byKey).sort()).toEqual([
+			"app.bsky.feed.post/k",
+			`com.atproto.memberspace.member/${BOB}`,
+			"com.atproto.space.policy/self",
+		]);
+		expect(byKey[`com.atproto.memberspace.member/${BOB}`]).toEqual({
+			$type: "com.atproto.memberspace.member",
+			read: true,
+			write: false,
+		});
+		expect(
+			(byKey["com.atproto.space.policy/self"] as { policy: { $type: string } })
+				.policy.$type,
+		).toBe("com.atproto.memberspace.policy");
+	});
+
+	it("importRepo leaves policy and member records out of a non-authority repo", async () => {
+		const space = `at:space/${BOB}/app.bsky.group/imp${spaceN++}`;
+		const records = [
+			{
+				collection: "app.bsky.feed.post",
+				rkey: "r",
+				value: { $type: "app.bsky.feed.post", text: "x" },
+			},
+			{
+				collection: "com.atproto.space.policy",
+				rkey: "self",
+				value: {
+					$type: "com.atproto.space.policy",
+					policy: { $type: "com.atproto.personalspace.policy" },
+				},
+			},
+		].map((r) => ({ ...r, bytes: encode(r.value) }));
+		const hash = new LtHash();
+		for (const r of records) {
+			hash.add(
+				`${r.collection}/${r.rkey}/${(await cidForCbor(r.bytes)).toString()}`,
+			);
+		}
+		const archive = await starArchive(
+			{
+				ver: 1,
+				repo: OPERATOR,
+				space: space as never,
+				rev: tidAt(Date.now()) as never,
+				data: hash.digest(),
+			},
+			records,
+		);
+		expect(
+			(await postStar("/xrpc/com.atproto.space.importRepo", archive)).status,
+		).toBe(200);
+		const res = await get(
+			`/xrpc/com.atproto.space.listRecords?space=${q(space)}&repo=${OPERATOR}`,
+		);
+		const listed = (
+			(await res.json()) as { records: Array<{ collection: string }> }
+		).records;
+		expect(listed.map((r) => r.collection)).toEqual(["app.bsky.feed.post"]);
 	});
 
 	it("importRepo refuses another account's archive and malformed archives", async () => {
@@ -1945,21 +2258,37 @@ describe("space routes: lifecycle and management", () => {
 		const record = { $type: "app.bsky.feed.post", text: "x" };
 		const bytes = encode(record);
 		const cid = await cidForCbor(bytes);
-		const data = new LtHash().add(`app.bsky.feed.post/r/${cid.toString()}`).digest();
+		const data = new LtHash()
+			.add(`app.bsky.feed.post/r/${cid.toString()}`)
+			.digest();
 		const archive = (repo: Did) =>
 			starArchive(
-				{ ver: 1, repo, space: space as never, rev: tidAt(Date.now()) as never, data },
+				{
+					ver: 1,
+					repo,
+					space: space as never,
+					rev: tidAt(Date.now()) as never,
+					data,
+				},
 				[{ collection: "app.bsky.feed.post", rkey: "r", bytes }],
 			);
-		const theirs = await postStar("/xrpc/com.atproto.space.importRepo", await archive(BOB));
+		const theirs = await postStar(
+			"/xrpc/com.atproto.space.importRepo",
+			await archive(BOB),
+		);
 		expect(theirs.status).toBe(400);
 		expect(await errorOf(theirs)).toBe("RepoMismatch");
-		const garbage = await postStar("/xrpc/com.atproto.space.importRepo", new Uint8Array([9, 9, 9]));
+		const garbage = await postStar(
+			"/xrpc/com.atproto.space.importRepo",
+			new Uint8Array([9, 9, 9]),
+		);
 		expect(await errorOf(garbage)).toBe("InvalidRepoFile");
 		const ours = await archive(OPERATOR);
 		// Sanity: the archive is readable before import.
 		const read = await readRepoStar([ours]);
 		await read[Symbol.asyncDispose]();
-		expect((await postStar("/xrpc/com.atproto.space.importRepo", ours)).status).toBe(200);
+		expect(
+			(await postStar("/xrpc/com.atproto.space.importRepo", ours)).status,
+		).toBe(200);
 	});
 });

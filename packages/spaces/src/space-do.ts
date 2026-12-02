@@ -27,6 +27,7 @@ import {
 	MEMBER_COLLECTION,
 	POLICY_COLLECTION,
 	POLICY_RKEY,
+	PUBLISHED_COLLECTIONS,
 	areMembersPublished,
 	assertMemberspace,
 	didToRecordKey,
@@ -472,12 +473,22 @@ export abstract class SpaceDurableObject<
 	/**
 	 * Replace the repo with records imported from its previous host. Takes a
 	 * new rev here and none of its history, so the oplog starts empty.
-	 * Returns the digest so the Worker can confirm it matches the archive's
-	 * commit.
+	 *
+	 * Policy and member records are only ever written by the host, so the
+	 * archive's are left out. In the authority's own repo they are published
+	 * again, in a commit of their own, from the configuration importSpaceMeta
+	 * set, as the reference does.
 	 */
 	async rpcImportRepo(records: ImportedRecord[]): Promise<RepoCommitResult> {
 		await this.ensureOpen();
-		this.requireLiveMeta();
+		const meta = this.requireLiveMeta();
+		const imported = records.filter(
+			(record) => !PUBLISHED_COLLECTIONS.includes(record.collection),
+		);
+		const policy = meta.isAuthority ? this.readPolicy() : null;
+		const publishWrites = policy
+			? await this.preparePublishedRecordCreates(policy)
+			: [];
 		return this.ctx.storage.transactionSync(() => {
 			const state = this.readRepoState();
 			this.sql.exec("DELETE FROM record_blob");
@@ -486,7 +497,7 @@ export abstract class SpaceDurableObject<
 			const rev = nextRev(state?.rev ?? null);
 			const indexedAt = new Date().toISOString();
 			const commit = new RepoCommit();
-			for (const record of records) {
+			for (const record of imported) {
 				this.sql.exec(
 					`INSERT INTO record (collection, rkey, cid, bytes, rev, indexed_at)
 					 VALUES (?, ?, ?, ?, ?, ?)`,
@@ -505,7 +516,10 @@ export abstract class SpaceDurableObject<
 				commit.setHash.add(`${record.collection}/${record.rkey}/${record.cid}`);
 			}
 			this.writeRepoState(commit.setHash.state(), rev);
-			return { rev, data: commit.setHash.digest() };
+			const published = this.applyWritesSync(publishWrites);
+			return published
+				? { rev: published.rev, data: published.data }
+				: { rev, data: commit.setHash.digest() };
 		});
 	}
 
@@ -943,6 +957,26 @@ export abstract class SpaceDurableObject<
 		return this.prepareDeleteIfExists(MEMBER_COLLECTION, rkey);
 	}
 
+	/**
+	 * The policy and member records the policy publishes, as creates into a
+	 * repo that holds none (an import has just cleared it).
+	 */
+	private async preparePublishedRecordCreates(
+		policy: SpacePolicy,
+	): Promise<PreparedSpaceWrite[]> {
+		const writes = await this.preparePolicyRecordWrites(policy);
+		for (const member of this.readMembers()) {
+			writes.push(
+				...(await this.prepareMemberRecordWrites(policy, member.did, member)),
+			);
+		}
+		return writes.flatMap((write) =>
+			write.action === "delete"
+				? []
+				: [{ ...write, action: "create" as const }],
+		);
+	}
+
 	private readMembers(): SpaceMember[] {
 		return this.sql
 			.exec("SELECT did, can_read, can_write FROM member ORDER BY did")
@@ -1237,8 +1271,10 @@ export abstract class SpaceDurableObject<
 
 	/**
 	 * Import a space exported by its previous host, replacing whatever this
-	 * host held for it, so a migration step can be retried. Publishing is
-	 * left to the authority's repo, which arrives afterwards with importRepo.
+	 * host held for it, so a migration step can be retried. Nothing is
+	 * published here: the authority's repo arrives afterwards with
+	 * importRepo, which publishes the policy and member records from what is
+	 * set here.
 	 * Registrations, revocations and tombstones are not carried over.
 	 */
 	async rpcImportMeta(params: {

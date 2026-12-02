@@ -1017,3 +1017,170 @@ describe("com.atproto.identity.updateHandle", () => {
 		});
 	});
 });
+
+describe("com.atproto.identity.resolveHandle", () => {
+	const OTHER_HANDLE = "alice.example.com";
+	const OTHER_DID = "did:plc:alice234567abcdefghijklm";
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	/**
+	 * Stub DNS-over-HTTPS TXT lookups and /.well-known/atproto-did. Any other
+	 * request, including one to the AppView, fails the test.
+	 */
+	function mockHandleLookups(opts: {
+		dns?: Record<string, string>;
+		wellKnown?: Record<string, string>;
+	}) {
+		const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+			const url = new URL(input instanceof Request ? input.url : input);
+			if (url.origin === "https://cloudflare-dns.com") {
+				const name = url.searchParams.get("name")!;
+				const did = opts.dns?.[name.replace(/^_atproto\./, "")];
+				return Response.json(
+					{
+						Status: did ? 0 : 3,
+						TC: false,
+						RD: true,
+						RA: true,
+						AD: false,
+						CD: false,
+						Question: [{ name, type: 16 }],
+						...(did && {
+							Answer: [{ name, type: 16, TTL: 300, data: `"did=${did}"` }],
+						}),
+					},
+					{ headers: { "Content-Type": "application/dns-json" } },
+				);
+			}
+			if (url.pathname === "/.well-known/atproto-did") {
+				const did = opts.wellKnown?.[url.hostname];
+				return did
+					? new Response(did)
+					: new Response("Not Found", { status: 404 });
+			}
+			throw new Error(`Unexpected fetch: ${url}`);
+		});
+		vi.stubGlobal("fetch", fetchMock);
+		return fetchMock;
+	}
+
+	function resolveHandle(handle: string, headers: Record<string, string> = {}) {
+		return worker.fetch(
+			new Request(
+				`http://pds.test/xrpc/com.atproto.identity.resolveHandle?handle=${handle}`,
+				{ headers },
+			),
+			env,
+		);
+	}
+
+	/** Headers for an OAuth session granted `scope` and nothing else. */
+	async function oauthHeaders(scope: string, accessToken: string) {
+		const kp = (await crypto.subtle.generateKey(
+			{ name: "ECDSA", namedCurve: "P-256" },
+			true,
+			["sign", "verify"],
+		)) as CryptoKeyPair;
+		const publicJwk = (await crypto.subtle.exportKey(
+			"jwk",
+			kp.publicKey,
+		)) as JWK;
+		delete publicJwk.key_ops;
+		delete publicJwk.ext;
+		const dpopJkt = await calculateJwkThumbprint(publicJwk, "sha256");
+
+		await runInDurableObject(
+			env.ACCOUNT.get(env.ACCOUNT.idFromName("account")),
+			async (instance: AccountDurableObject) => {
+				await (
+					await instance.authStore()
+				).saveTokens({
+					accessToken,
+					refreshToken: `refresh-${accessToken}`,
+					clientId: "did:web:client.example.com",
+					sub: env.DID,
+					scope,
+					dpopJkt,
+					issuedAt: Date.now(),
+					accessExpiresAt: Date.now() + 3600_000,
+					refreshExpiresAt: Date.now() + 90 * 24 * 3600_000,
+				});
+			},
+		);
+
+		const ath = base64url.encode(
+			new Uint8Array(
+				await crypto.subtle.digest(
+					"SHA-256",
+					new TextEncoder().encode(accessToken),
+				),
+			),
+		);
+		const dpop = await new SignJWT({
+			htm: "GET",
+			htu: "http://pds.test/xrpc/com.atproto.identity.resolveHandle",
+			ath,
+		})
+			.setProtectedHeader({ typ: "dpop+jwt", alg: "ES256", jwk: publicJwk })
+			.setIssuedAt()
+			.setJti(base64url.encode(crypto.getRandomValues(new Uint8Array(16))))
+			.sign(kp.privateKey);
+
+		return { Authorization: `DPoP ${accessToken}`, DPoP: dpop };
+	}
+
+	it("resolves another account's handle by DNS, without the AppView", async () => {
+		mockHandleLookups({ dns: { [OTHER_HANDLE]: OTHER_DID } });
+		const response = await resolveHandle(OTHER_HANDLE);
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({ did: OTHER_DID });
+	});
+
+	it("falls back to /.well-known/atproto-did", async () => {
+		mockHandleLookups({ wellKnown: { [OTHER_HANDLE]: OTHER_DID } });
+		const response = await resolveHandle(OTHER_HANDLE);
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({ did: OTHER_DID });
+	});
+
+	// resolveHandle is a PDS method. An OAuth app must not need an rpc: scope
+	// naming the Bluesky AppView to call it, which it did while other
+	// handles were proxied there. The reference PDS asks for no scope.
+	it("needs no rpc scope from an OAuth session", async () => {
+		mockHandleLookups({ dns: { [OTHER_HANDLE]: OTHER_DID } });
+		const response = await resolveHandle(
+			OTHER_HANDLE,
+			await oauthHeaders("atproto", "tok-resolve-handle-atproto"),
+		);
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({ did: OTHER_DID });
+	});
+
+	it("answers for the account's own handle without a lookup", async () => {
+		const fetchMock = mockHandleLookups({});
+		const response = await resolveHandle(env.HANDLE.toUpperCase());
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({ did: env.DID });
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it("rejects a handle that does not resolve", async () => {
+		mockHandleLookups({});
+		const response = await resolveHandle(OTHER_HANDLE);
+		expect(response.status).toBe(400);
+		const body = (await response.json()) as { error: string };
+		expect(body.error).toBe("InvalidRequest");
+	});
+
+	it("rejects an invalid handle", async () => {
+		const fetchMock = mockHandleLookups({});
+		const response = await resolveHandle("not%20a%20handle");
+		expect(response.status).toBe(400);
+		const body = (await response.json()) as { error: string };
+		expect(body.error).toBe("InvalidHandle");
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+});

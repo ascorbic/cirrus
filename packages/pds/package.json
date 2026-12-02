@@ -1,6 +1,6 @@
 {
 	"name": "@getcirrus/pds",
-	"version": "0.20.1",
+	"version": "0.20.2",
 	"description": "Cirrus – A single-user AT Protocol PDS on Cloudflare Workers",
 	"type": "module",
 	"main": "dist/index.js",
@@ -38,19 +38,19 @@
 		"@atproto/repo": "^0.8.12",
 		"@clack/prompts": "^0.11.0",
 		"@getcirrus/oauth-provider": "workspace:*",
+		"@getcirrus/spaces": "workspace:*",
 		"@simplewebauthn/server": "^13.2.2",
 		"bcryptjs": "^3.0.3",
 		"citty": "^0.1.6",
 		"hono": "^4.11.3",
 		"jose": "^6.1.3",
 		"picocolors": "^1.1.1",
-		"qrcode": "^1.5.4",
-		"@getcirrus/spaces": "workspace:*"
+		"qrcode": "^1.5.4"
 	},
 	"devDependencies": {
 		"@arethetypeswrong/cli": "^0.18.2",
 		"@atproto/api": "^0.18.9",
-		"@atproto/space": "0.0.0-spaces-alpha-20261124235736",
+		"@atproto/space": "^0.1.0",
 		"@cloudflare/vite-plugin": "^1.17.0",
 		"@cloudflare/vitest-plugin": "^1.8.5",
 		"@cloudflare/workers-types": "^4.20260524.1",
