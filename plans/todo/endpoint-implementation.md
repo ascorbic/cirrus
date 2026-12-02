@@ -64,7 +64,7 @@ This document tracks the implementation status of all AT Protocol XRPC endpoints
 
 | Endpoint        | Status      | Notes                                                 |
 | --------------- | ----------- | ----------------------------------------------------- |
-| `resolveHandle` | ⚠️ Partial  | Complete implementation (DNS + HTTPS for any handle)  |
+| `resolveHandle` | ✅ Complete | Local handle directly, others by DNS then HTTPS       |
 | `updateHandle`  | ✅ Complete | Verifies handle, updates PLC for did:plc, emits event |
 
 ### app.bsky.\* (3 endpoints)

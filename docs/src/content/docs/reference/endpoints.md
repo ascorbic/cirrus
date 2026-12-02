@@ -81,7 +81,7 @@ Identity resolution.
 
 | Method | Status | Notes |
 |---|---|---|
-| `resolveHandle` | ✅ | Returns the local DID for the local handle. Other handles fall through to the AppView proxy. |
+| `resolveHandle` | ✅ | Returns the local DID for the local handle. Other handles are resolved by DNS TXT, then `/.well-known/atproto-did`. |
 | `requestPlcOperationSignature` | ✅ | Used by the outbound migration flow. |
 | `signPlcOperation` | ✅ | Signs a PLC operation with the account's signing key. |
 

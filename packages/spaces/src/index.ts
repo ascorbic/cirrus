@@ -1,8 +1,8 @@
 /**
- * @getcirrus/spaces – atproto spaces engine (alpha) for Cloudflare Workers.
+ * @getcirrus/spaces – atproto spaces engine (beta) for Cloudflare Workers.
  *
- * All space state is isolated from the public repository: alpha-era
- * breaking changes are absorbed by wiping space data (`pds spaces reset`),
+ * All space state is isolated from the public repository: breaking
+ * protocol changes are absorbed by wiping space data (`pds spaces reset`),
  * never by touching the account's MST, blobs or OAuth state.
  */
 
@@ -38,7 +38,7 @@ export {
 	stagedBlobKey,
 } from "./blob-keys.js";
 
-export { createSpaceRoutes } from "./routes.js";
+export { createSpaceRoutes, spaceScopeNeededFor } from "./routes.js";
 export type {
 	SpaceRoutesHost,
 	SpaceScopeMatch,

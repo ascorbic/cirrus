@@ -447,12 +447,12 @@ export async function putRecord(
 		);
 	}
 
-	// putRecord is upsert in atproto — match the upstream PDS convention of
-	// requiring just the `update` action; tokens scoped to update can putRecord
-	// regardless of whether the rkey already exists.
-	const scopeError = requireScope(c, (perms) =>
-		perms.assertRepo({ collection, action: "update" }),
-	);
+	// putRecord creates the record when the rkey is new, so it needs both
+	// actions whether or not the record exists, as in the reference PDS.
+	const scopeError = requireScope(c, (perms) => {
+		perms.assertRepo({ collection, action: "create" });
+		perms.assertRepo({ collection, action: "update" });
+	});
 	if (scopeError) return scopeError;
 
 	const validateChecked = checkValidateFlag(c, validate);

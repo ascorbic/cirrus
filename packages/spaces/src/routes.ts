@@ -136,6 +136,23 @@ export type SpaceScopeMatch = {
 );
 
 /**
+ * The narrowest `space:` scope that covers an operation, written as
+ * `@atproto/oauth-scopes` writes it (`SpacePermission.scopeNeededFor`), so a
+ * refusal can tell the app what to ask for. A manage op adds the narrowest
+ * action, `read_self`, since a scope with no action defaults to all of them.
+ */
+export function spaceScopeNeededFor(match: SpaceScopeMatch): string {
+	const scope = `space:${match.type}?authority=${match.authority}&skey=${match.skey}`;
+	if ("manage" in match) {
+		return `${scope}&action=read_self&manage=${match.manage}`;
+	}
+	if ("collection" in match) {
+		return `${scope}&collection=${match.collection}&action=${match.action}`;
+	}
+	return `${scope}&action=${match.action}`;
+}
+
+/**
  * A host session (OAuth token with `space:` grants, or a fully-trusted
  * operator session). App passwords are excluded in the alpha — the host's
  * authenticate() must not produce one of these for them.
@@ -341,7 +358,7 @@ export function createSpaceRoutes(host: SpaceRoutesHost): Hono {
 		return c.json(
 			{
 				error: "InsufficientScope",
-				message: "Token does not cover this space operation",
+				message: `Missing required scope: ${spaceScopeNeededFor(match)}`,
 			},
 			403,
 		);

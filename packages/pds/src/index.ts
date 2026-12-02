@@ -300,14 +300,10 @@ app.get(
 	server.getAccountInviteCodes,
 );
 
-// Handle resolution - return our DID for our handle, let others fall through to proxy
-app.use("/xrpc/com.atproto.identity.resolveHandle", async (c, next) => {
-	const handle = c.req.query("handle");
-	if (handle === (await identity.getHandle(c.env, getAccountDO(c.env)))) {
-		return c.json({ did: c.env.DID });
-	}
-	await next();
-});
+// Handle resolution
+app.get("/xrpc/com.atproto.identity.resolveHandle", (c) =>
+	identity.resolveHandle(c, getAccountDO(c.env)),
+);
 
 // Recommended PLC credentials for inbound migration
 app.get(
