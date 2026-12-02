@@ -31,7 +31,7 @@ describe("account facet stubs", () => {
 		if (!facet) return;
 		watched = undefined;
 		await runInDurableObject(stub, async (instance: AccountDurableObject) => {
-			delete (await instance[facet]())[Symbol.dispose];
+			delete ((await instance[facet]()) as Partial<Disposable>)[Symbol.dispose];
 		});
 	});
 
