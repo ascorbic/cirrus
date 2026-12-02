@@ -1,5 +1,37 @@
 # @getcirrus/oauth-provider
 
+## 0.8.0
+
+### Minor Changes
+
+- [#273](https://github.com/ascorbic/cirrus/pull/273) [`7180315`](https://github.com/ascorbic/cirrus/commit/71803152785d3d467fc67a1a975878c5fbaedccd) Thanks [@ascorbic](https://github.com/ascorbic)! - The OAuth consent screen now makes you tick an "I understand" checkbox before allowing two especially broad permissions:
+  
+  - Access to every private space you're a member of (a `space:` scope with `authority=*`), including spaces other people own.
+  - Full control of your identity (`identity:*`), which lets an app change your handle or move your account.
+  
+  Each gets a red warning explaining the risk, shown at the top of the page. Allow won't work until every box is ticked, and the server rejects approvals that skip it. Deny still works without ticking anything. Other permissions are unchanged.
+  
+  The consent page layout has also changed so that every action comes after the permissions it approves:
+  
+  - The page now reads top to bottom: any warnings, then "This app wants to:", then the buttons.
+  - If you have a passkey, the main button is "Allow with passkey": using the passkey is the approval. It stays disabled, with a "Tick the box above to continue" hint, until any warning boxes are ticked. Signing in with a password is behind a "Use password instead" link, with a "Sign in and allow" button.
+  - Without a passkey, the password field and "Sign in and allow" appear directly under the permissions.
+  - Pressing Enter in the password field always allows, never denies. After a wrong password, the passkey option is still offered.
+  - On narrow screens the buttons stack, with Allow on top.
+  - The passkey button is also disabled when a requested permission set can't be resolved, matching Allow.
+  
+  Also fixes the consent page writing the password you entered back into the page's hidden form fields after a failed sign-in.
+  
+  No changes are needed in existing projects.
+
+- [#274](https://github.com/ascorbic/cirrus/pull/274) [`cf46385`](https://github.com/ascorbic/cirrus/commit/cf463857d24b0219856d7497fd4ee4673a5b89ad) Thanks [@ascorbic](https://github.com/ascorbic)! - Move spaces to the atproto spaces beta (`@atproto/space` 0.1.0, released as stable `@atproto` packages).
+  
+  The beta is wire-compatible with the 2026-11-24 alpha: space URIs, tokens, MACs, archives and the stored space data are unchanged. Upgrading needs no `pds spaces reset`. Your spaces, members and KEM key carry over, and you don't need to change any config.
+  
+  - `com.atproto.space.importRepo` no longer takes policy and member records (`com.atproto.space.policy`, `com.atproto.memberspace.member`) from the imported archive. When you import a space you own, they are published again from the space's configuration, as set by `importSpaceMeta`. This matches the reference PDS.
+  - `@getcirrus/spaces` and `@getcirrus/space-conformance` now depend on `@atproto/space`, `@atproto/crypto` and the `@atproto/lex-*` packages as normal dependencies instead of bundling pinned alpha builds, and `@getcirrus/oauth-provider` uses `@atproto/oauth-scopes` 0.6.0. Projects that install with pnpm 11 may see these `@atproto` releases added to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` while they are less than a day old; that is expected.
+  - `ALPHA_BUILD` in `@getcirrus/space-conformance` is now `"0.1.0"`, the `@atproto/space` release the suite is calibrated against.
+
 ## 0.7.1
 
 ### Patch Changes

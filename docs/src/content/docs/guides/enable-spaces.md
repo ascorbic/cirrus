@@ -1,9 +1,9 @@
 ---
-title: Enable spaces (alpha)
-description: Turn on the atproto spaces alpha — flag, bindings, R2 lifecycle rule, KEM key — and manage spaces from the CLI and dashboard.
+title: Enable spaces (beta)
+description: Turn on atproto spaces — flag, bindings, R2 lifecycle rule, KEM key — and manage spaces from the CLI and dashboard.
 ---
 
-Spaces are **alpha**. Read [the concepts page](/concepts/spaces/) first, especially the caveats: breaking upstream changes are absorbed by wiping space data, and nothing else.
+Spaces are in **beta**. Read [the concepts page](/concepts/spaces/) first, especially the caveats: breaking upstream changes are absorbed by wiping space data, and nothing else.
 
 ## Prerequisites
 
@@ -105,6 +105,10 @@ The dashboard at `/status` gains a **Spaces** panel showing each space's role, p
 
 Apps request access with OAuth `space:` scopes, e.g. `space:my.app.bookmarks` for the app's own space type under your authority. The consent screen shows the space type's human name and warns loudly about wildcard grants. App passwords cannot access spaces.
 
+## Upgrading from the 2026-11-24 alpha
+
+The beta (`@atproto/space` 0.1.0) is wire-compatible with the 2026-11-24 alpha. Space URIs, tokens, MACs, archives and the space schema (version 4) are unchanged, so upgrading needs no `pds spaces reset` and your spaces, members and KEM key carry over. Hosts and apps on the 2026-11-24 alpha keep working with an upgraded PDS.
+
 ## Upgrading from the 2026-11-12 alpha
 
 The 2026-11-24 alpha changes how spaces are addressed: `at://{did}/space/{type}/{key}` becomes `at:space/{did}/{type}/{key}`, in every request and response, token and archive. Cirrus accepts only the new form, as the reference PDS does. The space schema moves to version 4, so after upgrading:
@@ -135,9 +139,9 @@ The November 2026 alpha replaced simplespace with the baseline policies, credent
 
 Apps built against the earlier alpha (DPoP credentials, `com.atproto.simplespace.*`) need updating too.
 
-## When an alpha build breaks the schema
+## When an update breaks the schema
 
-After upgrading across an incompatible alpha build, space endpoints return a 503 pointing here, and `pds spaces status` shows which spaces are outdated. Your public repo, blobs, firehose and OAuth state are unaffected. Reset and start fresh:
+After upgrading across an incompatible build, space endpoints return a 503 pointing here, and `pds spaces status` shows which spaces are outdated. Your public repo, blobs, firehose and OAuth state are unaffected. Reset and start fresh:
 
 ```bash
 pds spaces reset

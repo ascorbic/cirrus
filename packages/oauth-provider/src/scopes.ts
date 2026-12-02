@@ -23,7 +23,12 @@ import {
 import * as oauthScopes from "@atproto/oauth-scopes";
 import type { PermissionSetResolver } from "./permission-sets.js";
 
-export { IncludeScope, ScopeMissingError, ScopePermissionsTransition, ScopesSet };
+export {
+	IncludeScope,
+	ScopeMissingError,
+	ScopePermissionsTransition,
+	ScopesSet,
+};
 
 /**
  * `SpacePermission` is only present in the `spaces-alpha` builds of
@@ -149,7 +154,11 @@ export function parseScope(
 		const colon = scope.indexOf(":");
 		const question = scope.indexOf("?");
 		const end =
-			colon === -1 ? question : question === -1 ? colon : Math.min(colon, question);
+			colon === -1
+				? question
+				: question === -1
+					? colon
+					: Math.min(colon, question);
 		const resource = end === -1 ? scope : scope.slice(0, end);
 		if (resource === "space" && !allowSpaceScopes) {
 			throw new ScopeParseError(
@@ -158,9 +167,7 @@ export function parseScope(
 			);
 		}
 		const parser =
-			STRUCTURAL_PARSERS[
-				resource as (typeof GRANULAR_RESOURCES)[number]
-			];
+			STRUCTURAL_PARSERS[resource as (typeof GRANULAR_RESOURCES)[number]];
 		if (!parser) {
 			throw new ScopeParseError(`Unknown scope resource: ${scope}`, scope);
 		}
@@ -262,9 +269,7 @@ export interface FinalizeSpaceScopesOptions {
 	 * it throws or returns null for a grant that names no collections but asks
 	 * for writes, {@link finalizeSpaceScopes} throws a ScopeParseError.
 	 */
-	resolveSpaceCollections?: (
-		nsid: string,
-	) => Promise<readonly string[] | null>;
+	resolveSpaceCollections?: (nsid: string) => Promise<readonly string[] | null>;
 }
 
 /**
@@ -296,9 +301,7 @@ export async function finalizeSpaceScopes(
 		}
 
 		if (perm.isSelfAuthority) {
-			perm = perm.withResolvedAuthority(
-				userDid as `did:${string}:${string}`,
-			);
+			perm = perm.withResolvedAuthority(userDid as `did:${string}:${string}`);
 		}
 
 		if (
@@ -365,7 +368,11 @@ export type SpaceScopeCheck = {
 			collection: string;
 			manage?: never;
 	  }
-	| { action?: never; collection?: never; manage: "create" | "update" | "delete" }
+	| {
+			action?: never;
+			collection?: never;
+			manage: "create" | "update" | "delete";
+	  }
 );
 
 /**
@@ -383,4 +390,50 @@ export function allowsSpace(
 		{ spaceType: type, authority, skey } as never,
 		operation as never,
 	);
+}
+
+/**
+ * A grant broad enough that the consent UI makes the user tick an explicit
+ * acknowledgement before Allow works, and the provider refuses to issue a
+ * code without it.
+ *
+ * - `member-spaces`: a `space:` scope with `authority=*`, which reaches
+ *   every space the user is a member of, not just the ones they own.
+ * - `identity`: `identity:*`, which lets the app sign PLC operations and
+ *   change the handle, i.e. take over the account.
+ */
+export type HighRiskGrant = "member-spaces" | "identity";
+
+/**
+ * List the high-risk grants in a requested scope string, in display order.
+ * `include:` scopes are not inspected: permission sets only expand to
+ * `repo:` and `rpc:` scopes, so they cannot carry either grant.
+ */
+export function findHighRiskGrants(scope: string): HighRiskGrant[] {
+	const found = new Set<HighRiskGrant>();
+	for (const token of scope.split(" ")) {
+		if (!token) continue;
+		const space = parseSpaceScope(token);
+		if (space) {
+			if (space.authority === "*") found.add("member-spaces");
+			continue;
+		}
+		if (token.startsWith("identity:")) {
+			if (IdentityPermission.fromString(token)?.attr === "*") {
+				found.add("identity");
+			}
+		}
+	}
+	return (["member-spaces", "identity"] as const).filter((g) => found.has(g));
+}
+
+/**
+ * True when every high-risk grant in `scope` appears in `acknowledged`
+ * (the `acknowledge_risk` values the consent form submitted).
+ */
+export function hasAcknowledgedHighRiskGrants(
+	scope: string,
+	acknowledged: readonly string[],
+): boolean {
+	return findHighRiskGrants(scope).every((g) => acknowledged.includes(g));
 }

@@ -420,6 +420,73 @@ describe("spaces host adapter: OAuth space scopes", () => {
 		expect(wrongCollection.status).toBe(403);
 	});
 
+	it("names the missing space: scope when refusing, and that scope is enough", async () => {
+		const space = await createSpace(memberspace(), "app.bsky.group");
+		const skey = space.split("/").pop()!;
+		const createWith = async (scope: string) => {
+			const headers = await dpopSession(scope);
+			return post(
+				"/xrpc/com.atproto.space.createRecord",
+				{
+					space,
+					repo: OPERATOR,
+					collection: "test.cirrus.other",
+					record: { $type: "test.cirrus.other", text: "x" },
+				},
+				await headers("POST", `${ORIGIN}/xrpc/com.atproto.space.createRecord`),
+			);
+		};
+		const delegationWith = async (scope: string) => {
+			const headers = await dpopSession(scope);
+			const path = `/xrpc/com.atproto.space.getDelegationToken?space=${encodeURIComponent(space)}`;
+			return call(path, { headers: await headers("GET", `${ORIGIN}${path}`) });
+		};
+		const messageOf = async (res: Response) =>
+			((await res.json()) as { message?: string }).message;
+
+		// An app can only fix its grant if the refusal says what it lacks, as
+		// the repo: and blob: refusals do. The scope named must be one that,
+		// once granted, lets the same request through.
+		const refused = await createWith(
+			`atproto space:app.bsky.group?authority=${OPERATOR}&collection=test.cirrus.note`,
+		);
+		expect(refused.status).toBe(403);
+		const missing = `space:app.bsky.group?authority=${OPERATOR}&skey=${skey}&collection=test.cirrus.other&action=create`;
+		expect(await messageOf(refused)).toBe(`Missing required scope: ${missing}`);
+		expect((await createWith(`atproto ${missing}`)).status).toBe(200);
+
+		const noDelegation = await delegationWith(
+			`atproto space:app.bsky.group?authority=${OPERATOR}&action=read_self`,
+		);
+		expect(noDelegation.status).toBe(403);
+		const missingRead = `space:app.bsky.group?authority=${OPERATOR}&skey=${skey}&action=read`;
+		expect(await messageOf(noDelegation)).toBe(
+			`Missing required scope: ${missingRead}`,
+		);
+		expect((await delegationWith(`atproto ${missingRead}`)).status).toBe(200);
+
+		const newSkey = `adapter${n++}x`;
+		const createSpaceWith = async (scope: string) => {
+			const headers = await dpopSession(scope);
+			return post(
+				"/xrpc/com.atproto.space.createSpace",
+				{ spaceType: "app.bsky.group", skey: newSkey, policy: memberspace() },
+				await headers("POST", `${ORIGIN}/xrpc/com.atproto.space.createSpace`),
+			);
+		};
+		const noManage = await createSpaceWith(
+			`atproto space:app.bsky.group?authority=${OPERATOR}&collection=*`,
+		);
+		expect(noManage.status).toBe(403);
+		const missingManage = `space:app.bsky.group?authority=${OPERATOR}&skey=${newSkey}&action=read_self&manage=create`;
+		expect(await messageOf(noManage)).toBe(
+			`Missing required scope: ${missingManage}`,
+		);
+		expect((await createSpaceWith(`atproto ${missingManage}`)).status).toBe(
+			200,
+		);
+	});
+
 	it("importRepo needs a grant covering every collection of the space", async () => {
 		// A repo for a space hosted elsewhere, as an account migration moves it.
 		const space = `at:space/did:web:elsewhere-${n++}.adapter.test/app.bsky.group/imported`;
