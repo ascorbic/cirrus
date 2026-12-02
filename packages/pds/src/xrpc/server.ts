@@ -1,7 +1,6 @@
 import type { Context } from "hono";
 import { hash as bcryptHash } from "bcryptjs";
-import type { AccountDurableObject } from "../account-do";
-import { disposable } from "../rpc";
+import type { AccountStub } from "../rpc";
 import { getHandle } from "./identity";
 import { createServiceJwt, getSigningKeypair } from "../service-auth";
 import { getProvider } from "../oauth";
@@ -53,7 +52,7 @@ export async function describeServer(c: Context<AppEnv>): Promise<Response> {
  */
 export async function createSession(
 	c: Context<AppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const body = await c.req.json<{
 		identifier: string;
@@ -87,7 +86,7 @@ export async function createSession(
 	// Try app password first if it matches the format
 	let usedAppPassword = false;
 	if (isAppPassword(password)) {
-		using accountFacet = disposable(accountDO.account());
+		using accountFacet = accountDO.account();
 		const appPasswords = await accountFacet.getAppPasswordHashes();
 		let matched = false;
 		for (const ap of appPasswords) {
@@ -137,7 +136,7 @@ export async function createSession(
 		tokenOptions,
 	);
 
-	using accountFacet = disposable(accountDO.account());
+	using accountFacet = accountDO.account();
 	const storedEmail = await accountFacet.getEmail();
 	const email = storedEmail || c.env.EMAIL;
 
@@ -157,7 +156,7 @@ export async function createSession(
  */
 export async function refreshSession(
 	c: Context<AppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const authHeader = c.req.header("Authorization");
 
@@ -207,7 +206,7 @@ export async function refreshSession(
 			tokenOptions,
 		);
 
-		using accountFacet = disposable(accountDO.account());
+		using accountFacet = accountDO.account();
 		const storedEmail = await accountFacet.getEmail();
 		const email = storedEmail || c.env.EMAIL;
 
@@ -246,7 +245,7 @@ export async function refreshSession(
  */
 export async function getSession(
 	c: Context<AppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const authHeader = c.req.header("Authorization");
 
@@ -261,7 +260,7 @@ export async function getSession(
 	}
 
 	const buildResponse = async () => {
-		using accountFacet = disposable(accountDO.account());
+		using accountFacet = accountDO.account();
 		const storedEmail = await accountFacet.getEmail();
 		const email = storedEmail || c.env.EMAIL;
 		return c.json({
@@ -365,11 +364,11 @@ export async function deleteSession(c: Context<AppEnv>): Promise<Response> {
  */
 export async function checkAccountStatus(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	try {
 		// Check if repo exists and get activation state
-		using repoFacet = disposable(accountDO.repo());
+		using repoFacet = accountDO.repo();
 		const status = await repoFacet.getStatus();
 		const active = await repoFacet.getActive();
 
@@ -451,10 +450,10 @@ export async function getServiceAuth(
  */
 export async function activateAccount(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	try {
-		using repoFacet = disposable(accountDO.repo());
+		using repoFacet = accountDO.repo();
 		await repoFacet.activateAccount();
 		return c.json({ success: true });
 	} catch (err) {
@@ -473,10 +472,10 @@ export async function activateAccount(
  */
 export async function deactivateAccount(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	try {
-		using repoFacet = disposable(accountDO.repo());
+		using repoFacet = accountDO.repo();
 		await repoFacet.deactivateAccount();
 		return c.json({ success: true });
 	} catch (err) {
@@ -515,7 +514,7 @@ export async function requestEmailConfirmation(
  */
 export async function updateEmail(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const body = await c.req.json<{ email: string }>();
 
@@ -529,7 +528,7 @@ export async function updateEmail(
 		);
 	}
 
-	using accountFacet = disposable(accountDO.account());
+	using accountFacet = accountDO.account();
 	await accountFacet.setEmail(body.email);
 	return c.json({});
 }
@@ -540,10 +539,10 @@ export async function updateEmail(
  */
 export async function resetMigration(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	try {
-		using repoFacet = disposable(accountDO.repo());
+		using repoFacet = accountDO.repo();
 		const result = await repoFacet.resetMigration();
 		return c.json(result);
 	} catch (err) {
@@ -577,7 +576,7 @@ export async function resetMigration(
  */
 export async function createAppPassword(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const body = await c.req.json<{ name: string }>();
 
@@ -594,7 +593,7 @@ export async function createAppPassword(
 	const name = body.name.trim();
 
 	// Check for duplicate names
-	using accountFacet = disposable(accountDO.account());
+	using accountFacet = accountDO.account();
 	const existing = await accountFacet.listAppPasswords();
 	if (existing.some((p) => p.name === name)) {
 		return c.json(
@@ -624,9 +623,9 @@ export async function createAppPassword(
  */
 export async function listAppPasswords(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
-	using accountFacet = disposable(accountDO.account());
+	using accountFacet = accountDO.account();
 	const passwords = await accountFacet.listAppPasswords();
 	return c.json({
 		passwords: passwords.map((p) => ({
@@ -655,7 +654,7 @@ export async function getAccountInviteCodes(
  */
 export async function revokeAppPassword(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const body = await c.req.json<{ name: string }>();
 
@@ -669,7 +668,7 @@ export async function revokeAppPassword(
 		);
 	}
 
-	using accountFacet = disposable(accountDO.account());
+	using accountFacet = accountDO.account();
 	const deleted = await accountFacet.deleteAppPassword(body.name);
 	if (!deleted) {
 		return c.json(

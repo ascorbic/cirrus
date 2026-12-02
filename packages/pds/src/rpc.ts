@@ -1,15 +1,19 @@
+import type { AccountDurableObject } from "./account-do";
+
+type Facet = "repo" | "account" | "authStore";
+type Stub = DurableObjectStub<AccountDurableObject>;
+
 /**
- * Type a pipelined RPC call as disposable, so a `using` declaration can
- * release the stub it resolves to.
+ * The account Durable Object's stub, typed as the runtime behaves.
  *
- * Each call to one of the account Durable Object's facets (`repo()`,
- * `account()`, `authStore()`) hands the caller a new stub, which the caller
- * should dispose when it is done with it; workerd warns when one is garbage
- * collected undisposed. Disposing the call's promise disposes its result,
- * so `using repoFacet = disposable(accountDO.repo())` keeps calls on it
- * pipelined. The runtime's RPC promises have `Symbol.dispose`, but
- * workers-types doesn't declare it, so this only changes the type.
+ * Each call to one of its facets (`repo()`, `account()`, `authStore()`)
+ * hands the caller a new stub, which the caller should dispose when it is
+ * done with it; workerd warns when one is garbage collected undisposed.
+ * The promise a call returns is disposable, and disposing it disposes the
+ * stub it resolves to, so `using repoFacet = accountDO.repo()` releases the
+ * stub while calls on it stay pipelined. workers-types declares the
+ * resolved stub as `Disposable` but not the promise, so this adds it.
  */
-export function disposable<T extends object>(rpcPromise: T): T & Disposable {
-	return rpcPromise as T & Disposable;
-}
+export type AccountStub = Omit<Stub, Facet> & {
+	[F in Facet]: () => ReturnType<Stub[F]> & Disposable;
+};

@@ -20,8 +20,7 @@ import {
 	WellKnownHandleResolver,
 } from "@atcute/identity-resolver";
 import { isHandle } from "@atcute/lexicons/syntax";
-import type { AccountDurableObject } from "../account-do";
-import { disposable } from "../rpc";
+import type { AccountStub } from "../rpc";
 import type { AuthedAppEnv, PDSEnv } from "../types";
 import { requireIdentityControl, requireScope } from "../middleware/auth";
 import {
@@ -78,9 +77,9 @@ const handleResolver = new CompositeHandleResolver({
  */
 export async function getHandle(
 	env: PDSEnv,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<string> {
-	using accountFacet = disposable(accountDO.account());
+	using accountFacet = accountDO.account();
 	return await accountFacet.getHandle(env.HANDLE);
 }
 
@@ -94,7 +93,7 @@ export async function getHandle(
  */
 export async function resolveHandle(
 	c: Context<{ Bindings: PDSEnv }>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const param = c.req.query("handle");
 	if (!param) {
@@ -187,7 +186,7 @@ export function buildDidDocument(env: PDSEnv, handle: string) {
  */
 export async function getRecommendedDidCredentials(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const keypair = await Secp256k1Keypair.import(c.env.SIGNING_KEY);
 	const signingKey = keypair.did();
@@ -380,7 +379,7 @@ export async function submitPlcOperation(
  */
 export async function updateHandle(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	// getServiceAuth mints these for any caller, so a self-addressed one would
 	// skip the identity:handle check below. The reference PDS refuses them too.
@@ -452,9 +451,9 @@ export async function updateHandle(
 		if (error) return error;
 	}
 
-	using accountFacet = disposable(accountDO.account());
+	using accountFacet = accountDO.account();
 	await accountFacet.setHandle(handle, c.env.HANDLE);
-	using repoFacet = disposable(accountDO.repo());
+	using repoFacet = accountDO.repo();
 	await repoFacet.emitIdentityEvent(handle);
 
 	return new Response(null, { status: 200 });

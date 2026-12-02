@@ -24,9 +24,8 @@ import {
 } from "@atcute/identity-resolver";
 import { compare } from "bcryptjs";
 import type { PDSEnv } from "./types";
-import type { AccountDurableObject } from "./account-do";
 import { getHandle } from "./xrpc/identity";
-import { disposable } from "./rpc";
+import type { AccountStub } from "./rpc";
 import {
 	getAuthenticationOptions,
 	verifyPasskeyAuthentication,
@@ -74,7 +73,7 @@ function getNetworkPermissionSetResolver(): PermissionSetResolver {
 const inflightRefresh = new Map<string, Promise<LexiconPermissionSet | null>>();
 
 function createCachedPermissionSetResolver(
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): PermissionSetResolver {
 	const network = getNetworkPermissionSetResolver();
 	const fetchAndStore = (
@@ -86,7 +85,7 @@ function createCachedPermissionSetResolver(
 			try {
 				const fresh = await network.resolve(nsid);
 				if (fresh) {
-					using authStore = disposable(accountDO.authStore());
+					using authStore = accountDO.authStore();
 					await authStore.savePermissionSet(
 						nsid,
 						fresh as LexiconPermissionSet,
@@ -102,7 +101,7 @@ function createCachedPermissionSetResolver(
 	};
 	return {
 		async resolve(nsid) {
-			using authStore = disposable(accountDO.authStore());
+			using authStore = accountDO.authStore();
 			const cached = await authStore.getPermissionSet(nsid);
 			if (cached && !cached.stale) return cached.set;
 			if (cached?.stale) {
@@ -134,7 +133,7 @@ export function getProvider(env: PDSEnv): ATProtoOAuthProvider & Disposable {
 	// authStore() call, so handing it out synchronously costs no extra
 	// round trip. Disposing the provider releases it, so callers hold the
 	// provider with `using`.
-	const storage: OAuthStorage & Disposable = disposable(accountDO.authStore());
+	const storage: OAuthStorage & Disposable = accountDO.authStore();
 	const issuer = `https://${env.PDS_HOSTNAME}`;
 
 	const provider = new ATProtoOAuthProvider({
@@ -184,7 +183,7 @@ export function getProvider(env: PDSEnv): ATProtoOAuthProvider & Disposable {
 }
 
 // Module-level reference to getAccountDO for the exported getProvider function
-let getAccountDO: (env: PDSEnv) => DurableObjectStub<AccountDurableObject>;
+let getAccountDO: (env: PDSEnv) => AccountStub;
 
 /**
  * Create OAuth routes for the PDS
@@ -198,9 +197,7 @@ let getAccountDO: (env: PDSEnv) => DurableObjectStub<AccountDurableObject>;
  *
  * @param accountDOGetter Function to get the account DO stub
  */
-export function createOAuthApp(
-	accountDOGetter: (env: PDSEnv) => DurableObjectStub<AccountDurableObject>,
-) {
+export function createOAuthApp(accountDOGetter: (env: PDSEnv) => AccountStub) {
 	// Store reference for the exported getProvider function
 	getAccountDO = accountDOGetter;
 
@@ -358,7 +355,7 @@ export function createOAuthApp(
 		// Try to revoke the token (RFC 7009 accepts both access and refresh tokens)
 		const accountDO = getAccountDO(c.env);
 
-		using authStore = disposable(accountDO.authStore());
+		using authStore = accountDO.authStore();
 
 		// First try as access token
 		await authStore.revokeToken(token);

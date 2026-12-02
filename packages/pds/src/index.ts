@@ -22,7 +22,7 @@ import * as repo from "./xrpc/repo";
 import * as server from "./xrpc/server";
 import * as identity from "./xrpc/identity";
 import * as passkey from "./passkey";
-import { disposable } from "./rpc";
+import type { AccountStub } from "./rpc";
 import {
 	renderPasskeyRegistrationPage,
 	renderPasskeyErrorPage,
@@ -106,22 +106,22 @@ app.use(
 );
 
 // Helper to get Account DO stub with optional data location
-function getAccountDO(env: PDSEnv) {
+function getAccountDO(env: PDSEnv): AccountStub {
 	const location = env.DATA_LOCATION;
 
 	// "eu" is a jurisdiction (hard guarantee), everything else is a hint (best-effort)
 	if (location === "eu") {
 		const namespace = env.ACCOUNT.jurisdiction("eu");
-		return namespace.get(namespace.idFromName("account"));
+		return namespace.get(namespace.idFromName("account")) as AccountStub;
 	}
 
 	// Location hints (or "auto"/undefined = no constraint)
 	const id = env.ACCOUNT.idFromName("account");
 	if (location && location !== "auto") {
-		return env.ACCOUNT.get(id, { locationHint: location });
+		return env.ACCOUNT.get(id, { locationHint: location }) as AccountStub;
 	}
 
-	return env.ACCOUNT.get(id);
+	return env.ACCOUNT.get(id) as AccountStub;
 }
 
 // DID document for did:web resolution
@@ -399,14 +399,14 @@ app.get(
 // Actor preferences
 app.get("/xrpc/app.bsky.actor.getPreferences", requireAuth, async (c) => {
 	const accountDO = getAccountDO(c.env);
-	using accountFacet = disposable(accountDO.account());
+	using accountFacet = accountDO.account();
 	const preferences = await accountFacet.getPreferences();
 	return c.json({ preferences });
 });
 app.post("/xrpc/app.bsky.actor.putPreferences", requireAuth, async (c) => {
 	const body = await c.req.json<{ preferences: unknown[] }>();
 	const accountDO = getAccountDO(c.env);
-	using accountFacet = disposable(accountDO.account());
+	using accountFacet = accountDO.account();
 	await accountFacet.putPreferences(body.preferences);
 	return c.json({});
 });
@@ -432,7 +432,7 @@ app.post(
 	async (c) => {
 		const accountDO = getAccountDO(c.env);
 		const handle = await identity.getHandle(c.env, accountDO);
-		using repoFacet = disposable(accountDO.repo());
+		using repoFacet = accountDO.repo();
 		const result = await repoFacet.emitIdentityEvent(handle);
 		return c.json(result);
 	},
@@ -585,7 +585,7 @@ if (env.SPACES_ENABLED === "true") {
 				didResolver,
 				getKeypair,
 				isAccountActive: async () => {
-					using repoFacet = disposable(getAccountDO(env).repo());
+					using repoFacet = getAccountDO(env).repo();
 					return await repoFacet.getActive();
 				},
 			}),
@@ -608,7 +608,7 @@ if (env.SPACES && env.SPACES_INDEX) {
 			didResolver,
 			getKeypair,
 			isAccountActive: async () => {
-				using repoFacet = disposable(getAccountDO(env).repo());
+				using repoFacet = getAccountDO(env).repo();
 				return await repoFacet.getActive();
 			},
 		}),
@@ -619,7 +619,7 @@ if (env.SPACES && env.SPACES_INDEX) {
 // to the feed generator, so it needs special handling ahead of the catch-all.
 app.get("/xrpc/app.bsky.feed.getFeed", (c) =>
 	handleGetFeedProxy(c, didResolver, getKeypair, async (collection, rkey) => {
-		using repoFacet = disposable(getAccountDO(c.env).repo());
+		using repoFacet = getAccountDO(c.env).repo();
 		const result = await repoFacet.getRecord(collection, rkey);
 		return result?.record;
 	}),
