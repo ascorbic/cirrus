@@ -18,7 +18,7 @@
 	},
 	"dependencies": {
 		"@atcute/cid": "^2.3.0",
-		"@atcute/lexicons": "^1.2.6",
+		"@atcute/lexicons": "^2.1.1",
 		"@atcute/tid": "^1.1.1",
 		"@atproto/crypto": "^0.5.9",
 		"@atproto/lex-cbor": "^0.1.11",

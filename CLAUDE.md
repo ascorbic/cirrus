@@ -151,7 +151,7 @@ The codebase uses @atcute packages for most protocol operations, with @atproto p
 - `@atcute/lexicons/syntax` - `isDid()`, `isHandle()`, `parseResourceUri()`, `Did` type
 - `@atcute/lexicons/validations` - `parse()`, `ValidationError` for schema validation
 - `@atcute/bluesky` - Pre-compiled Bluesky lexicon schemas (e.g., `AppBskyFeedPost.mainSchema`)
-- `@atcute/identity` - `defs.didDocument` validator, `DidDocument` type, `getAtprotoServiceEndpoint()`
+- `@atcute/identity` - `defs.didDocument` validator (a valibot schema, checked with valibot's `safeParse()`), `DidDocument` type, `getAtprotoServiceEndpoint()`
 - `@atcute/identity-resolver` - DID resolution (`CompositeDidDocumentResolver`, `PlcDidDocumentResolver`, `WebDidDocumentResolver`), handle resolution (`DohJsonHandleResolver`)
 - `@atcute/client` - Type-safe XRPC client with `get()`, `post()`, `ok()` helper
 - `@atcute/atproto` - Type definitions for `com.atproto.*` endpoints
@@ -167,7 +167,7 @@ The codebase uses @atcute packages for most protocol operations, with @atproto p
 - Construct AT URIs with template strings: `` `at://${did}/${collection}/${rkey}` ``
 - Generate record keys with `now()` from `@atcute/tid`
 - Validate DIDs/handles with `isDid()` / `isHandle()` (return boolean, don't throw)
-- Parse AT URIs with `parseResourceUri()` which returns a Result object
+- Parse AT URIs with `parseResourceUri()`, which returns the parsed URI and throws a `SyntaxError` on invalid input
 - Use `create(CODEC_RAW, bytes)` from `@atcute/cid` for blob CID generation
 - CBOR encoding uses `src/cbor-compat.ts` which wraps @atcute/cbor for @atproto interop
 - CAR file export uses `blocksToCarFile()` from `@atproto/repo`
@@ -175,6 +175,7 @@ The codebase uses @atcute packages for most protocol operations, with @atproto p
 ### Vitest Configuration Notes
 
 - **Module Shimming**: Uses `resolve: { conditions: ["node", "require"] }` to force CJS builds for multiformats
+- **`@atcute/uint8array`**: Aliased to its default build; its Node build writes past the end of buffers under workerd's `nodejs_compat`, breaking `@atcute/cbor` encodes
 - **BlockMap/CidSet**: Access internal Map/Set via `(blocks as unknown as { map: Map<...> }).map` when iterating
 - **Test Count**: 170 unit tests across 13 test files, 31 CLI tests across 3 test files
 

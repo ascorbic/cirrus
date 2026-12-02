@@ -6,7 +6,11 @@
 import type { Context } from "hono";
 import { DidResolver } from "./did-resolver";
 import { getAtprotoServiceEndpoint } from "@atcute/identity";
-import { isDid, parseResourceUri } from "@atcute/lexicons/syntax";
+import {
+	isDid,
+	parseResourceUri,
+	type ParsedResourceUri,
+} from "@atcute/lexicons/syntax";
 import { createServiceJwt } from "./service-auth";
 import { ScopeMissingError, permissionsFor } from "@getcirrus/oauth-provider";
 import { verifyAccessToken, TokenExpiredError } from "./session";
@@ -333,10 +337,14 @@ async function resolveFeedGenDid(
 	didResolver: DidResolver,
 	localRepo?: LocalFeedRepository,
 ): Promise<string | null> {
-	const parsed = parseResourceUri(feed);
-	if (!parsed.ok) return null;
+	let parsed: ParsedResourceUri;
+	try {
+		parsed = parseResourceUri(feed);
+	} catch {
+		return null;
+	}
 
-	const { repo, collection, rkey } = parsed.value;
+	const { repo, collection, rkey } = parsed;
 	if (collection !== "app.bsky.feed.generator" || !rkey) return null;
 	if (!isDid(repo)) return null;
 

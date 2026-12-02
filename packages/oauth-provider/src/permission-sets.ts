@@ -121,7 +121,7 @@ export function createAtcutePermissionSetResolver(
 	 *
 	 * WORKAROUND: `@atcute/lexicon-resolver` finishes by parsing the fetched
 	 * document with `@atcute/lexicon-doc`, whose def-type whitelist has no
-	 * `type: "space"` (as of lexicon-doc 2.2.0). A correctly published
+	 * `type: "space"` (as of lexicon-doc 3.1.0). A correctly published
 	 * spaces-alpha type declaration therefore throws `InvalidLexiconSchemaError`
 	 * (invalid_literal at `.defs.main.type`) and never returns, so the consent
 	 * UI shows "could not resolve space type declaration" for every space
