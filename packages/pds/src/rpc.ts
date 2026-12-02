@@ -17,3 +17,14 @@ type Stub = DurableObjectStub<AccountDurableObject>;
 export type AccountStub = Omit<Stub, Facet> & {
 	[F in Facet]: () => ReturnType<Stub[F]> & Disposable;
 };
+
+/**
+ * A stub as workers-types has it, typed as the runtime behaves.
+ *
+ * The one place the two are reconciled, so nothing else needs a cast. It
+ * can go, with `AccountStub`, once workers-types declares the promise a
+ * stub-returning RPC call gives back as `Disposable`.
+ */
+export function accountStub(stub: Stub): AccountStub {
+	return stub as AccountStub;
+}

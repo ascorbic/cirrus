@@ -22,7 +22,7 @@ import * as repo from "./xrpc/repo";
 import * as server from "./xrpc/server";
 import * as identity from "./xrpc/identity";
 import * as passkey from "./passkey";
-import type { AccountStub } from "./rpc";
+import { accountStub, type AccountStub } from "./rpc";
 import {
 	renderPasskeyRegistrationPage,
 	renderPasskeyErrorPage,
@@ -107,21 +107,25 @@ app.use(
 
 // Helper to get Account DO stub with optional data location
 function getAccountDO(env: PDSEnv): AccountStub {
+	return accountStub(locateAccountDO(env));
+}
+
+function locateAccountDO(env: PDSEnv) {
 	const location = env.DATA_LOCATION;
 
 	// "eu" is a jurisdiction (hard guarantee), everything else is a hint (best-effort)
 	if (location === "eu") {
 		const namespace = env.ACCOUNT.jurisdiction("eu");
-		return namespace.get(namespace.idFromName("account")) as AccountStub;
+		return namespace.get(namespace.idFromName("account"));
 	}
 
 	// Location hints (or "auto"/undefined = no constraint)
 	const id = env.ACCOUNT.idFromName("account");
 	if (location && location !== "auto") {
-		return env.ACCOUNT.get(id, { locationHint: location }) as AccountStub;
+		return env.ACCOUNT.get(id, { locationHint: location });
 	}
 
-	return env.ACCOUNT.get(id) as AccountStub;
+	return env.ACCOUNT.get(id);
 }
 
 // DID document for did:web resolution
