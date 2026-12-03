@@ -118,6 +118,7 @@ Every operation keeps `services`, `verificationMethods` and `alsoKnownAs` from t
 - `packages/pds/README.md`: update migration step 3 to describe the rotation key and recovery key prompts. Add a "Rotation and recovery keys" section: what they are, the 72-hour override, how to fix an already-migrated account, and how to use the recovery key with `goat` in an emergency.
 - Root `README.md` Key Safety: the "If You've Lost Your Key" section should explain that the Cirrus signing key is also a rotation key, so losing it leaves the recovery key as the only way to update the DID.
 - `plans/complete/migration-wizard.md`: note rotation key handling in the identity step.
+- Docs site: `pds rotation-keys` and the rotation key steps of `pds identity` in `reference/pds-cli.md`, a "Rotation keys" section in `concepts/identity.md`, and the running-PDS recovery path in `guides/back-up-signing-key.md`.
 - Changeset, `@getcirrus/pds` minor, describing the user-visible change: migration now gives your PDS control of your identity and offers a recovery key; existing accounts can run `pds rotation-keys`; leaving Cirrus reports a clear error instead of a PLC rejection.
 
 ## Implementation notes
