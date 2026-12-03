@@ -1,12 +1,12 @@
 import type { Context } from "hono";
 import { isDid, isNsid, isRecordKey } from "@atcute/lexicons/syntax";
-import type { AccountDurableObject } from "../account-do.js";
+import type { AccountStub } from "../rpc.js";
 import type { AppEnv } from "../types.js";
 import { detectContentType } from "../format.js";
 
 export async function getRepo(
 	c: Context<AppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const did = c.req.query("did");
 
@@ -46,7 +46,7 @@ export async function getRepo(
 
 export async function getRepoStatus(
 	c: Context<AppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const did = c.req.query("did");
 
@@ -78,9 +78,10 @@ export async function getRepoStatus(
 		);
 	}
 
+	using repoFacet = accountDO.repo();
 	const [data, active] = await Promise.all([
-		accountDO.repo().getStatus(),
-		accountDO.repo().getActive(),
+		repoFacet.getStatus(),
+		repoFacet.getActive(),
 	]);
 
 	if (active) {
@@ -100,10 +101,11 @@ export async function getRepoStatus(
 
 export async function listRepos(
 	c: Context<AppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	// Single-user PDS - just return our one repo
-	const data = await accountDO.repo().getStatus();
+	using repoFacet = accountDO.repo();
+	const data = await repoFacet.getStatus();
 
 	return c.json({
 		repos: [
@@ -119,7 +121,7 @@ export async function listRepos(
 
 export async function getLatestCommit(
 	c: Context<AppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const did = c.req.query("did");
 
@@ -151,9 +153,10 @@ export async function getLatestCommit(
 		);
 	}
 
+	using repoFacet = accountDO.repo();
 	const [data, active] = await Promise.all([
-		accountDO.repo().getStatus(),
-		accountDO.repo().getActive(),
+		repoFacet.getStatus(),
+		repoFacet.getActive(),
 	]);
 
 	if (!active) {
@@ -168,7 +171,7 @@ export async function getLatestCommit(
 
 export async function listBlobs(
 	c: Context<AppEnv>,
-	_accountDO: DurableObjectStub<AccountDurableObject>,
+	_accountDO: AccountStub,
 ): Promise<Response> {
 	const did = c.req.query("did");
 
@@ -233,7 +236,7 @@ export async function listBlobs(
 
 export async function getBlocks(
 	c: Context<AppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const did = c.req.query("did");
 	const cidsParam = c.req.queries("cids");
@@ -276,7 +279,8 @@ export async function getBlocks(
 		);
 	}
 
-	const carBytes = await accountDO.repo().getBlocks(cidsParam);
+	using repoFacet = accountDO.repo();
+	const carBytes = await repoFacet.getBlocks(cidsParam);
 
 	return new Response(carBytes, {
 		status: 200,
@@ -289,7 +293,7 @@ export async function getBlocks(
 
 export async function getBlob(
 	c: Context<AppEnv>,
-	_accountDO: DurableObjectStub<AccountDurableObject>,
+	_accountDO: AccountStub,
 ): Promise<Response> {
 	const did = c.req.query("did");
 	const cid = c.req.query("cid");
@@ -385,7 +389,7 @@ export async function getBlob(
 
 export async function getRecord(
 	c: Context<AppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const did = c.req.query("did");
 	const collection = c.req.query("collection");
@@ -460,7 +464,8 @@ export async function getRecord(
 	}
 
 	try {
-		const carBytes = await accountDO.repo().getRecordProof(collection, rkey);
+		using repoFacet = accountDO.repo();
+		const carBytes = await repoFacet.getRecordProof(collection, rkey);
 
 		return new Response(carBytes, {
 			status: 200,

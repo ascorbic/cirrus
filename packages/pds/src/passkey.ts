@@ -19,7 +19,7 @@ import type {
 	AuthenticationResponseJSON,
 	RegistrationResponseJSON,
 } from "@simplewebauthn/server";
-import type { AccountDurableObject } from "./account-do";
+import type { AccountStub } from "./rpc";
 
 // Re-export for use by other modules (e.g., oauth.ts)
 export type { AuthenticationResponseJSON, RegistrationResponseJSON };
@@ -101,7 +101,7 @@ export interface PasskeyInfo {
  * and returns the URL for the user to visit.
  */
 export async function initPasskeyRegistration(
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 	pdsHostname: string,
 	did: string,
 	name?: string,
@@ -126,9 +126,13 @@ export async function initPasskeyRegistration(
 	});
 
 	// Store the challenge with the token (and name for later)
-	await accountDO
-		.account()
-		.savePasskeyToken(token, options.challenge, expiresAt, name);
+	using accountFacet = accountDO.account();
+	await accountFacet.savePasskeyToken(
+		token,
+		options.challenge,
+		expiresAt,
+		name,
+	);
 
 	const url = `https://${pdsHostname}/passkey/register?token=${token}`;
 
@@ -146,31 +150,30 @@ export async function initPasskeyRegistration(
  * Returns the WebAuthn options needed to start the ceremony.
  */
 export async function getRegistrationOptions(
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 	pdsHostname: string,
 	did: string,
 	token: string,
 ): Promise<PublicKeyCredentialCreationOptionsJSON | null> {
 	// Look up the token to get the challenge (but don't consume yet)
 	// We need to re-consume on verification
-	const storage = await accountDO.account().consumePasskeyToken(token);
+	using accountFacet = accountDO.account();
+	const storage = await accountFacet.consumePasskeyToken(token);
 	if (!storage) {
 		return null;
 	}
 
 	// Re-save the token so it can be consumed during verification
 	// (tokens are single-use, so we need to save it again)
-	await accountDO
-		.account()
-		.savePasskeyToken(
-			token,
-			storage.challenge,
-			Date.now() + TOKEN_TTL_MS,
-			storage.name ?? undefined,
-		);
+	await accountFacet.savePasskeyToken(
+		token,
+		storage.challenge,
+		Date.now() + TOKEN_TTL_MS,
+		storage.name ?? undefined,
+	);
 
 	// Get existing passkeys to exclude them
-	const existingPasskeys = await accountDO.account().listPasskeys();
+	const existingPasskeys = await accountFacet.listPasskeys();
 
 	// Generate fresh options with the stored challenge
 	const options = await generateRegistrationOptions({
@@ -202,13 +205,14 @@ export async function getRegistrationOptions(
  * The name comes from the token (set during initPasskeyRegistration).
  */
 export async function completePasskeyRegistration(
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 	pdsHostname: string,
 	token: string,
 	response: RegistrationResponseJSON,
 ): Promise<{ success: true } | { success: false; error: string }> {
 	// Consume the token to get the challenge and name
-	const tokenData = await accountDO.account().consumePasskeyToken(token);
+	using accountFacet = accountDO.account();
+	const tokenData = await accountFacet.consumePasskeyToken(token);
 	if (!tokenData) {
 		return { success: false, error: "Invalid or expired token" };
 	}
@@ -229,14 +233,12 @@ export async function completePasskeyRegistration(
 		const { credential } = verification.registrationInfo;
 
 		// Store the passkey (name comes from the token)
-		await accountDO
-			.account()
-			.savePasskey(
-				credential.id,
-				credential.publicKey,
-				credential.counter,
-				tokenData.name ?? undefined,
-			);
+		await accountFacet.savePasskey(
+			credential.id,
+			credential.publicKey,
+			credential.counter,
+			tokenData.name ?? undefined,
+		);
 
 		return { success: true };
 	} catch (err) {
@@ -253,11 +255,12 @@ export async function completePasskeyRegistration(
  * The challenge is stored server-side for later verification.
  */
 export async function getAuthenticationOptions(
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 	pdsHostname: string,
 ): Promise<PublicKeyCredentialRequestOptionsJSON | null> {
 	// Get all registered passkeys
-	const passkeys = await accountDO.account().listPasskeys();
+	using accountFacet = accountDO.account();
+	const passkeys = await accountFacet.listPasskeys();
 	if (passkeys.length === 0) {
 		return null;
 	}
@@ -280,7 +283,8 @@ export async function getAuthenticationOptions(
 	});
 
 	// Store the challenge server-side for later verification
-	await accountDO.authStore().saveWebAuthnChallenge(options.challenge);
+	using authStore = accountDO.authStore();
+	await authStore.saveWebAuthnChallenge(options.challenge);
 
 	return options;
 }
@@ -290,22 +294,22 @@ export async function getAuthenticationOptions(
  * The challenge is validated against the server-stored value.
  */
 export async function verifyPasskeyAuthentication(
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 	pdsHostname: string,
 	response: AuthenticationResponseJSON,
 	challenge: string,
 ): Promise<{ success: true } | { success: false; error: string }> {
 	try {
 		// Verify the challenge was generated by the server and consume it (single-use)
-		const challengeValid = await accountDO
-			.authStore()
-			.consumeWebAuthnChallenge(challenge);
+		using authStore = accountDO.authStore();
+		const challengeValid = await authStore.consumeWebAuthnChallenge(challenge);
 		if (!challengeValid) {
 			return { success: false, error: "Invalid or expired challenge" };
 		}
 
 		// Get the passkey from storage
-		const passkey = await accountDO.account().getPasskey(response.id);
+		using accountFacet = accountDO.account();
+		const passkey = await accountFacet.getPasskey(response.id);
 		if (!passkey) {
 			return { success: false, error: "Unknown credential" };
 		}
@@ -328,12 +332,10 @@ export async function verifyPasskeyAuthentication(
 		}
 
 		// Update the counter
-		await accountDO
-			.account()
-			.updatePasskeyCounter(
-				response.id,
-				verification.authenticationInfo.newCounter,
-			);
+		await accountFacet.updatePasskeyCounter(
+			response.id,
+			verification.authenticationInfo.newCounter,
+		);
 
 		return { success: true };
 	} catch (err) {
@@ -349,9 +351,10 @@ export async function verifyPasskeyAuthentication(
  * List all passkeys for the account
  */
 export async function listPasskeys(
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<PasskeyInfo[]> {
-	const passkeys = await accountDO.account().listPasskeys();
+	using accountFacet = accountDO.account();
+	const passkeys = await accountFacet.listPasskeys();
 	return passkeys.map((pk) => ({
 		id: pk.credentialId,
 		name: pk.name,
@@ -364,8 +367,9 @@ export async function listPasskeys(
  * Delete a passkey
  */
 export async function deletePasskey(
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 	credentialId: string,
 ): Promise<boolean> {
-	return accountDO.account().deletePasskey(credentialId);
+	using accountFacet = accountDO.account();
+	return await accountFacet.deletePasskey(credentialId);
 }

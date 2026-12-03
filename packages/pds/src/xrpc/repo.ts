@@ -1,7 +1,6 @@
 import type { Context } from "hono";
 import { isDid } from "@atcute/lexicons/syntax";
 import { now as tidNow } from "@atcute/tid";
-import { AccountDurableObject } from "../account-do.js";
 import type { AppEnv, AuthedAppEnv } from "../types.js";
 import {
 	InvalidRecordError,
@@ -15,6 +14,7 @@ import { buildScopeChecker, requireScope } from "../middleware/auth.js";
 import { pokeRelaysIfUnheard } from "../relay.js";
 import { promoteUploadedSpaceBlob } from "../spaces.js";
 import { getHandle } from "./identity.js";
+import type { AccountStub } from "../rpc.js";
 
 /**
  * Promote any staged blobs referenced by the given records to their public
@@ -120,7 +120,7 @@ function checkRecordAlreadyExistsError(
 
 export async function describeRepo(
 	c: Context<AppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const repo = c.req.query("repo");
 
@@ -152,7 +152,8 @@ export async function describeRepo(
 		);
 	}
 
-	const data = await accountDO.repo().describeRepo();
+	using repoFacet = accountDO.repo();
+	const data = await repoFacet.describeRepo();
 	const handle = await getHandle(c.env, accountDO);
 
 	return c.json({
@@ -178,7 +179,7 @@ export async function describeRepo(
 
 export async function getRecord(
 	c: Context<AppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const repo = c.req.query("repo");
 	const collection = c.req.query("collection");
@@ -212,7 +213,8 @@ export async function getRecord(
 		);
 	}
 
-	const result = await accountDO.repo().getRecord(collection, rkey);
+	using repoFacet = accountDO.repo();
+	const result = await repoFacet.getRecord(collection, rkey);
 
 	if (!result) {
 		return c.json(
@@ -233,7 +235,7 @@ export async function getRecord(
 
 export async function listRecords(
 	c: Context<AppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const repo = c.req.query("repo");
 	const collection = c.req.query("collection");
@@ -275,7 +277,8 @@ export async function listRecords(
 	);
 	const reverse = reverseStr === "true";
 
-	const result = await accountDO.repo().listRecords(collection, {
+	using repoFacet = accountDO.repo();
+	const result = await repoFacet.listRecords(collection, {
 		limit,
 		cursor: cursor || undefined,
 		reverse,
@@ -286,7 +289,7 @@ export async function listRecords(
 
 export async function createRecord(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const body = await c.req.json();
 	const { repo, collection, rkey, record, validate } = body;
@@ -351,9 +354,13 @@ export async function createRecord(
 	await promoteRecordBlobs(c, [validated.record]);
 
 	try {
-		const result = await accountDO
-			.repo()
-			.createRecord(collection, rkey, validated.record, validated.status);
+		using repoFacet = accountDO.repo();
+		const result = await repoFacet.createRecord(
+			collection,
+			rkey,
+			validated.record,
+			validated.status,
+		);
 		pokeRelaysIfUnheard(c.env, accountDO);
 		return c.json(result);
 	} catch (err) {
@@ -368,7 +375,7 @@ export async function createRecord(
 
 export async function deleteRecord(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const body = await c.req.json();
 	const { repo, collection, rkey } = body;
@@ -399,7 +406,8 @@ export async function deleteRecord(
 	if (scopeError) return scopeError;
 
 	try {
-		const result = await accountDO.repo().deleteRecord(collection, rkey);
+		using repoFacet = accountDO.repo();
+		const result = await repoFacet.deleteRecord(collection, rkey);
 
 		if (result) pokeRelaysIfUnheard(c.env, accountDO);
 		return c.json(result ?? {});
@@ -413,7 +421,7 @@ export async function deleteRecord(
 
 export async function putRecord(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const body = await c.req.json();
 	const { repo, collection, rkey, record, validate } = body;
@@ -465,9 +473,13 @@ export async function putRecord(
 	await promoteRecordBlobs(c, [validated.record]);
 
 	try {
-		const result = await accountDO
-			.repo()
-			.putRecord(collection, rkey, validated.record, validated.status);
+		using repoFacet = accountDO.repo();
+		const result = await repoFacet.putRecord(
+			collection,
+			rkey,
+			validated.record,
+			validated.status,
+		);
 		pokeRelaysIfUnheard(c.env, accountDO);
 		return c.json(result);
 	} catch (err) {
@@ -481,7 +493,7 @@ export async function putRecord(
 
 export async function applyWrites(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const body = await c.req.json();
 	const { repo, writes, validate } = body;
@@ -625,7 +637,8 @@ export async function applyWrites(
 	);
 
 	try {
-		const result = await accountDO.repo().applyWrites(preparedWrites);
+		using repoFacet = accountDO.repo();
+		const result = await repoFacet.applyWrites(preparedWrites);
 		pokeRelaysIfUnheard(c.env, accountDO);
 		return c.json(result);
 	} catch (err) {
@@ -639,7 +652,7 @@ export async function applyWrites(
 
 export async function uploadBlob(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	let contentType = c.req.header("Content-Type");
 	// Normalise MIME for scope matching: strip parameters (e.g.
@@ -712,9 +725,12 @@ export async function uploadBlob(
 	// whether the CID is referenced and we promote here in that case.
 	const blobStore = new BlobStore(c.env.BLOBS, c.env.DID);
 	const blobRef = await blobStore.putBlob(bytes, contentType);
-	const { referenced } = await accountDO
-		.repo()
-		.trackBlob(blobRef.ref.$link, blobRef.size, blobRef.mimeType);
+	using repoFacet = accountDO.repo();
+	const { referenced } = await repoFacet.trackBlob(
+		blobRef.ref.$link,
+		blobRef.size,
+		blobRef.mimeType,
+	);
 	if (referenced) {
 		await blobStore.promoteBlob(blobRef.ref.$link);
 	}
@@ -726,7 +742,7 @@ export async function uploadBlob(
 
 export async function importRepo(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const contentType = c.req.header("Content-Type");
 
@@ -768,7 +784,8 @@ export async function importRepo(
 	}
 
 	try {
-		const result = await accountDO.repo().importRepo(carBytes);
+		using repoFacet = accountDO.repo();
+		const result = await repoFacet.importRepo(carBytes);
 		return c.json(result);
 	} catch (err) {
 		if (err instanceof Error) {
@@ -815,16 +832,15 @@ export async function importRepo(
  */
 export async function listMissingBlobs(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const limitStr = c.req.query("limit");
 	const cursor = c.req.query("cursor");
 
 	const limit = limitStr ? Math.min(Number.parseInt(limitStr, 10), 500) : 500;
 
-	const result = await accountDO
-		.repo()
-		.listMissingBlobs(limit, cursor || undefined);
+	using repoFacet = accountDO.repo();
+	const result = await repoFacet.listMissingBlobs(limit, cursor || undefined);
 
 	return c.json(result);
 }

@@ -20,7 +20,7 @@ import {
 	WellKnownHandleResolver,
 } from "@atcute/identity-resolver";
 import { isHandle } from "@atcute/lexicons/syntax";
-import type { AccountDurableObject } from "../account-do";
+import type { AccountStub } from "../rpc";
 import type { AuthedAppEnv, PDSEnv } from "../types";
 import { requireIdentityControl, requireScope } from "../middleware/auth";
 import {
@@ -75,11 +75,12 @@ const handleResolver = new CompositeHandleResolver({
  * Get the account's current handle: the one set by updateHandle, or the
  * HANDLE var if it has not been changed.
  */
-export function getHandle(
+export async function getHandle(
 	env: PDSEnv,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<string> {
-	return accountDO.account().getHandle(env.HANDLE);
+	using accountFacet = accountDO.account();
+	return await accountFacet.getHandle(env.HANDLE);
 }
 
 /**
@@ -92,7 +93,7 @@ export function getHandle(
  */
 export async function resolveHandle(
 	c: Context<{ Bindings: PDSEnv }>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const param = c.req.query("handle");
 	if (!param) {
@@ -185,7 +186,7 @@ export function buildDidDocument(env: PDSEnv, handle: string) {
  */
 export async function getRecommendedDidCredentials(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const keypair = await Secp256k1Keypair.import(c.env.SIGNING_KEY);
 	const signingKey = keypair.did();
@@ -378,7 +379,7 @@ export async function submitPlcOperation(
  */
 export async function updateHandle(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	// getServiceAuth mints these for any caller, so a self-addressed one would
 	// skip the identity:handle check below. The reference PDS refuses them too.
@@ -450,8 +451,10 @@ export async function updateHandle(
 		if (error) return error;
 	}
 
-	await accountDO.account().setHandle(handle, c.env.HANDLE);
-	await accountDO.repo().emitIdentityEvent(handle);
+	using accountFacet = accountDO.account();
+	await accountFacet.setHandle(handle, c.env.HANDLE);
+	using repoFacet = accountDO.repo();
+	await repoFacet.emitIdentityEvent(handle);
 
 	return new Response(null, { status: 200 });
 }
