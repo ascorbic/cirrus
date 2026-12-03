@@ -220,8 +220,8 @@ export class ATProtoOAuthProvider {
 	 * Resolve display metadata for any `space:` scopes so the consent UI can
 	 * show the space type's human name and flag wildcards. Resolution
 	 * failures fall back to the raw NSID with a warning rather than blocking
-	 * consent — unlike permission sets, the scope's meaning is fully carried
-	 * by the scope string itself.
+	 * consent. A scope that needs the declaration for its write collections
+	 * is refused when the code is issued (see {@link finalizeSpaceScopes}).
 	 */
 	private async resolveSpaceMetadata(scope: string): Promise<SpaceScopeInfo[]> {
 		if (!this.spacesEnabled) return [];
@@ -616,32 +616,32 @@ export class ATProtoOAuthProvider {
 		// Generate authorization code. Expand any include: scopes now so the
 		// stored scope contains only concrete granular permissions.
 		let scope = requestedScope;
-		if (this.permissionSetResolver && requestedScope.includes("include:")) {
-			try {
+		try {
+			if (this.permissionSetResolver && requestedScope.includes("include:")) {
 				scope = await expandScope(requestedScope, this.permissionSetResolver);
 				parseScope(scope, { allowSpaceScopes: this.spacesEnabled });
-			} catch (e) {
-				if (e instanceof ScopeParseError) {
-					const errorUrl = new URL(redirectUri);
-					if (responseMode === "fragment") {
-						const hashParams = new URLSearchParams();
-						hashParams.set("error", "invalid_scope");
-						hashParams.set("error_description", e.message);
-						hashParams.set("state", state);
-						hashParams.set("iss", this.issuer);
-						errorUrl.hash = hashParams.toString();
-					} else {
-						errorUrl.searchParams.set("error", "invalid_scope");
-						errorUrl.searchParams.set("error_description", e.message);
-						errorUrl.searchParams.set("state", state);
-						errorUrl.searchParams.set("iss", this.issuer);
-					}
-					return Response.redirect(errorUrl.toString(), 302);
-				}
-				throw e;
 			}
+			scope = await this.finalizeScopeForGrant(scope, user.sub);
+		} catch (e) {
+			if (e instanceof ScopeParseError) {
+				const errorUrl = new URL(redirectUri);
+				if (responseMode === "fragment") {
+					const hashParams = new URLSearchParams();
+					hashParams.set("error", "invalid_scope");
+					hashParams.set("error_description", e.message);
+					hashParams.set("state", state);
+					hashParams.set("iss", this.issuer);
+					errorUrl.hash = hashParams.toString();
+				} else {
+					errorUrl.searchParams.set("error", "invalid_scope");
+					errorUrl.searchParams.set("error_description", e.message);
+					errorUrl.searchParams.set("state", state);
+					errorUrl.searchParams.set("iss", this.issuer);
+				}
+				return Response.redirect(errorUrl.toString(), 302);
+			}
+			throw e;
 		}
-		scope = await this.finalizeScopeForGrant(scope, user.sub);
 		const code = generateAuthCode();
 
 		const authCodeData: AuthCodeData = {
@@ -1284,6 +1284,7 @@ export class ATProtoOAuthProvider {
 				scope = await expandScope(requestedScope, this.permissionSetResolver);
 				parseScope(scope, { allowSpaceScopes: this.spacesEnabled });
 			}
+			scope = await this.finalizeScopeForGrant(scope, user.sub);
 		} catch (e) {
 			if (e instanceof ScopeParseError) {
 				return new Response(JSON.stringify({ error: e.message }), {
@@ -1293,8 +1294,6 @@ export class ATProtoOAuthProvider {
 			}
 			throw e;
 		}
-
-		scope = await this.finalizeScopeForGrant(scope, user.sub);
 
 		const authCodeData: AuthCodeData = {
 			clientId: oauthParams.client_id!,
