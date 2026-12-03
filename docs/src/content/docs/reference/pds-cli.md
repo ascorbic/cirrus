@@ -65,12 +65,44 @@ Applies only to `did:plc` accounts. `did:web` identities do not use PLC operatio
 
 **Behaviour:**
 
-- Requests an email confirmation token from the source PDS.
-- Prompts for the token (skipped when `--token` is passed on the command line).
-- Asks the source PDS to co-sign the PLC operation.
-- Submits the signed operation to `plc.directory`.
+- Resolves the DID to find the source PDS. Exits early if the DID already points at Cirrus, and warns if Cirrus's key isn't one of the DID's rotation keys.
+- If the handle is changing, checks that the new handle already resolves to the DID. If it doesn't, shows the DNS record or file to add and asks before continuing.
+- Prompts for the source PDS password and logs in. This happens even with `--token`, because signing needs a session.
+- Fetches the key the deployed PDS signs with. Exits if `.dev.vars` holds a different `SIGNING_KEY`.
+- Chooses the [rotation keys](/concepts/identity/#rotation-keys): keys you already hold first, then Cirrus's signing key. The source PDS's key is removed. Every other key is kept unless you answer no when asked about it. If the source PDS doesn't say which keys it holds, its key is asked about too. If you keep none, offers to create a recovery key and walks through backing it up.
+- Shows the change (endpoint, handle, rotation keys) and asks for confirmation.
+- Requests an email confirmation token from the source PDS and prompts for it. `--token` skips this step.
+- Asks the source PDS to sign the PLC operation with the Cirrus endpoint, the Cirrus signing key, the chosen rotation keys and the handle.
+- Refuses to submit if the signed operation doesn't carry the requested rotation keys and handle. Otherwise submits it to `plc.directory` and checks the result.
 
 Used during migration after the repository transfer completes.
+
+## rotation-keys
+
+Show the DID's rotation keys and make sure Cirrus is one of them.
+
+```bash
+pnpm pds rotation-keys [--dev]
+```
+
+Applies only to `did:plc` accounts. On a `did:web` DID it prints a note and exits, since whoever controls the domain controls the identity. The DID must already point at this deployment; if it doesn't, run [`identity`](#identity) first.
+
+Accounts migrated with an earlier version of `pds identity` still list the source PDS's key and not Cirrus's. Cirrus can't change the handle, rotate its signing key or migrate the account until that is fixed. This command fixes it, and can add a recovery key.
+
+**Behaviour:**
+
+- Fetches the key the deployed PDS signs with. Exits if `.dev.vars` holds a different `SIGNING_KEY`.
+- Lists the current rotation keys, highest priority first, and whether Cirrus can update the identity.
+- If Cirrus's key is already listed, Cirrus signs the change. Otherwise, prompts for who signs it:
+  - **The previous PDS.** Prompts for its URL (defaulting to the most recent other endpoint in the PLC audit log, or `https://bsky.social`), the password there, and an email confirmation code. Works only while the old account still exists. Accounts on a `*.host.bsky.network` host are signed through `bsky.social`.
+  - **A rotation key you hold**, such as a recovery key. Prompts for the private key (multibase, or hex for a secp256k1 key) and signs locally. The key is never sent anywhere. Exits if the key isn't one of the current rotation keys.
+- Chooses the new rotation keys: keys you hold first, then Cirrus's key. A key you pasted is kept. When the previous PDS signs, its keys are removed. Every other key is kept unless you answer no when asked about it. When Cirrus or your own key signs, the command can't tell which key was the previous PDS's, so answer no for that one to remove it. If you keep none, offers to create a recovery key.
+- Exits without changes if the list is already correct. Otherwise shows the new list and any removed keys, and asks for confirmation.
+- Submits the signed operation to `plc.directory`, then reads it back to check the rotation keys.
+
+The endpoint, signing key and handle in the DID document are left unchanged, and Cirrus's key is always kept as the last rotation key. To replace the signing key or remove Cirrus's key, sign a PLC operation with your recovery key using [goat](https://github.com/bluesky-social/goat).
+
+Background: [Rotation keys](/concepts/identity/#rotation-keys).
 
 ## activate
 
@@ -135,6 +167,7 @@ Reports:
 - Connectivity to the PDS.
 - Handle resolution.
 - DID document contents.
+- For `did:plc`, whether Cirrus's key is a rotation key (✗ if not) and whether there is a recovery key (a warning if Cirrus is the only rotation key). Both point to [`rotation-keys`](#rotation-keys).
 - Repository revision and integrity.
 - Blob count.
 - AppView indexing state.

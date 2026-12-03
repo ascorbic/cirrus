@@ -58,7 +58,7 @@ The recovery options depend on the DID method:
 
 ### did:plc with a recovery key
 
-If a recovery key was registered with PLC at account creation, rotate the signing key:
+If the DID has a recovery key, rotate the signing key:
 
 1. Generate a new signing key (`pds secret key`).
 2. Use the recovery key to sign a PLC operation that swaps the active signing key.
@@ -69,7 +69,9 @@ The DID is preserved. Cryptographic continuity holds.
 
 ### did:plc without a recovery key
 
-Without a recovery key, the DID is unrecoverable. The only path forward is starting a fresh identity. Followers do not transfer.
+If the deployed PDS is still running and its key is one of the DID's [rotation keys](/concepts/identity/#rotation-keys), it can still update the identity. Run `pds rotation-keys` to add a recovery key, then follow the steps above.
+
+Otherwise the DID is unrecoverable. The only path forward is starting a fresh identity. Followers do not transfer.
 
 ### did:web
 
