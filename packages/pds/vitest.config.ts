@@ -16,6 +16,19 @@ const jose5Browser = join(
 	"dist/browser/index.js",
 );
 
+// @atcute/uint8array has no workerd condition, so the `node` condition below
+// picks its Node build, whose encodeUtf8Into calls Buffer#utf8Write without a
+// length. workerd's nodejs_compat Buffer then writes past the end of the
+// buffer, which fails every @atcute/cbor encode of a long or non-ASCII string.
+// Production builds resolve the default (TextEncoder) build; use it here too.
+const cborRequire = createRequire(
+	createRequire(import.meta.url).resolve("@atcute/cbor"),
+);
+const uint8arrayDefault = join(
+	dirname(cborRequire.resolve("@atcute/uint8array")),
+	"index.js",
+);
+
 export default defineConfig({
 	plugins: [
 		{
@@ -67,6 +80,7 @@ export default defineConfig({
 		conditions: ["worker", "browser", "node", "require"],
 		alias: {
 			pino: "pino/browser.js",
+			"@atcute/uint8array": uint8arrayDefault,
 		},
 	},
 	test: {

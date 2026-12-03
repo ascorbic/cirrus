@@ -151,7 +151,7 @@ The codebase uses @atcute packages for most protocol operations, with @atproto p
 - `@atcute/lexicons/syntax` - `isDid()`, `isHandle()`, `parseResourceUri()`, `Did` type
 - `@atcute/lexicons/validations` - `parse()`, `ValidationError` for schema validation
 - `@atcute/bluesky` - Pre-compiled Bluesky lexicon schemas (e.g., `AppBskyFeedPost.mainSchema`)
-- `@atcute/identity` - `defs.didDocument` validator, `DidDocument` type, `getAtprotoServiceEndpoint()`
+- `@atcute/identity` - `defs.didDocument` validator (a valibot schema, checked with valibot's `safeParse()`), `DidDocument` type, `getAtprotoServiceEndpoint()`
 - `@atcute/identity-resolver` - DID resolution (`CompositeDidDocumentResolver`, `PlcDidDocumentResolver`, `WebDidDocumentResolver`), handle resolution (`DohJsonHandleResolver`)
 - `@atcute/client` - Type-safe XRPC client with `get()`, `post()`, `ok()` helper
 - `@atcute/atproto` - Type definitions for `com.atproto.*` endpoints
@@ -167,7 +167,7 @@ The codebase uses @atcute packages for most protocol operations, with @atproto p
 - Construct AT URIs with template strings: `` `at://${did}/${collection}/${rkey}` ``
 - Generate record keys with `now()` from `@atcute/tid`
 - Validate DIDs/handles with `isDid()` / `isHandle()` (return boolean, don't throw)
-- Parse AT URIs with `parseResourceUri()` which returns a Result object
+- Parse AT URIs with `parseResourceUri()`, which returns the parsed URI and throws a `SyntaxError` on invalid input
 - Use `create(CODEC_RAW, bytes)` from `@atcute/cid` for blob CID generation
 - CBOR encoding uses `src/cbor-compat.ts` which wraps @atcute/cbor for @atproto interop
 - CAR file export uses `blocksToCarFile()` from `@atproto/repo`
@@ -175,6 +175,7 @@ The codebase uses @atcute packages for most protocol operations, with @atproto p
 ### Vitest Configuration Notes
 
 - **Module Shimming**: Uses `resolve: { conditions: ["node", "require"] }` to force CJS builds for multiformats
+- **`@atcute/uint8array`**: Aliased to its default build; its Node build writes past the end of buffers under workerd's `nodejs_compat`, breaking `@atcute/cbor` encodes
 - **BlockMap/CidSet**: Access internal Map/Set via `(blocks as unknown as { map: Map<...> }).map` when iterating
 - **Test Count**: 170 unit tests across 13 test files, 31 CLI tests across 3 test files
 
@@ -200,10 +201,10 @@ The PDS implements the WebSocket-based firehose for real-time federation:
 
 ### Lexicon Validation
 
-Records are validated against official Bluesky lexicon schemas from `@atcute/bluesky`:
+Records are validated against the official atproto and Bluesky lexicon schemas from `@atcute/atproto` and `@atcute/bluesky`:
 
 - **RecordValidator**: Class in `src/validation.ts` for record validation
-- **Pre-compiled Schemas**: Uses `@atcute/bluesky` package (e.g., `AppBskyFeedPost.mainSchema`)
+- **Pre-compiled Schemas**: Uses the `@atcute/atproto` and `@atcute/bluesky` packages (e.g., `AppBskyFeedPost.mainSchema`), registering every record schema they ship
 - **Optimistic Validation**: Fail-open for unknown schemas - records with no loaded schema are accepted
 - **Schema Validation**: Uses `parse()` from `@atcute/lexicons/validations`
 
@@ -216,7 +217,7 @@ validator.validateRecord("app.bsky.feed.post", record); // throws on invalid
 
 **Adding New Record Types:**
 
-Import the schema from `@atcute/bluesky` and add to `recordSchemas` map in `validation.ts`.
+Import the schema from `@atcute/bluesky` or `@atcute/atproto` and add to `recordSchemas` map in `validation.ts`. A test fails when either package ships a record schema that `recordSchemas` lacks, so an `@atcute` upgrade that adds record types says so.
 
 ### Session Authentication
 

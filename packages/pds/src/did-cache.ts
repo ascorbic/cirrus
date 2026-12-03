@@ -4,6 +4,7 @@
 
 import { defs, type DidDocument } from "@atcute/identity";
 import { waitUntil } from "cloudflare:workers";
+import { safeParse } from "valibot";
 
 /**
  * Cache result from checking the DID cache.
@@ -80,15 +81,15 @@ export class WorkersDidCache implements DidCache {
 		const age = now - cachedAt;
 
 		// Validate cached document schema
-		const parsed = defs.didDocument.try(await response.json());
-		if (!parsed.ok || parsed.value.id !== did) {
+		const parsed = safeParse(defs.didDocument, await response.json());
+		if (!parsed.success || parsed.output.id !== did) {
 			await this.clearEntry(did);
 			return null;
 		}
 
 		return {
 			did,
-			doc: parsed.value,
+			doc: parsed.output,
 			updatedAt: cachedAt,
 			stale: age > STALE_TTL,
 			expired: age > MAX_TTL,

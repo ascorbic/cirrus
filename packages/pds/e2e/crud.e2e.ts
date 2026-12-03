@@ -52,9 +52,7 @@ describe("CRUD Operations", () => {
 			});
 
 			expect(result.success).toBe(true);
-			const parsed = parseResourceUri(result.data.uri);
-			expect(parsed.ok).toBe(true);
-			if (parsed.ok) expect(parsed.value.rkey).toBe(rkey);
+			expect(parseResourceUri(result.data.uri).rkey).toBe(rkey);
 		});
 	});
 
@@ -126,10 +124,9 @@ describe("CRUD Operations", () => {
 			expect(result.data.records.length).toBeGreaterThanOrEqual(3);
 
 			// Verify our records are in the list
-			const recordRkeys = result.data.records
-				.map((r) => parseResourceUri(r.uri))
-				.filter((p) => p.ok)
-				.map((p) => (p as { ok: true; value: { rkey: string } }).value.rkey);
+			const recordRkeys = result.data.records.map(
+				(r) => parseResourceUri(r.uri).rkey,
+			);
 			for (const rkey of rkeys) {
 				expect(recordRkeys).toContain(rkey);
 			}

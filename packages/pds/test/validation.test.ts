@@ -1,9 +1,26 @@
 import { describe, it, expect } from "vitest";
+import * as AtprotoLexicons from "@atcute/atproto";
+import * as BlueskyLexicons from "@atcute/bluesky";
 import {
 	InvalidRecordError,
 	RecordValidator,
 	validator,
 } from "../src/validation";
+
+type BundledRecordSchema = {
+	type: "record";
+	object: { shape: { $type: { expected: string } } };
+};
+
+/** NSIDs of every record schema the @atcute lexicon packages ship. */
+const bundledRecordTypes = [AtprotoLexicons, BlueskyLexicons]
+	.flatMap((lexicons) => Object.values(lexicons))
+	.map((lexicon) => (lexicon as { mainSchema?: unknown }).mainSchema)
+	.filter(
+		(schema): schema is BundledRecordSchema =>
+			(schema as { type?: unknown } | undefined)?.type === "record",
+	)
+	.map((schema) => schema.object.shape.$type.expected);
 
 const post = (overrides: Record<string, unknown> = {}) => ({
 	$type: "app.bsky.feed.post",
@@ -198,6 +215,58 @@ describe("RecordValidator", () => {
 		});
 	});
 
+	// Label records are meant for space repos. Without the schema a malformed
+	// one was accepted unvalidated and a well-formed one written with
+	// validate: true was refused as an unknown type.
+	describe("com.atproto.label.record", () => {
+		const v = new RecordValidator();
+		const label = (overrides: Record<string, unknown> = {}) => ({
+			$type: "com.atproto.label.record",
+			uri: "at://did:plc:alice234567abcdefghijklm/app.bsky.feed.post/3jzfcijpj2z2a",
+			val: "spam",
+			cts: new Date().toISOString(),
+			...overrides,
+		});
+
+		it("accepts a well-formed label with validate=true", () => {
+			const result = v.validate({
+				collection: "com.atproto.label.record",
+				record: label(),
+				rkey: "3jzfcijpj2z2a",
+				validate: true,
+			});
+			expect(result.status).toBe("valid");
+		});
+
+		it("rejects a label missing its creation time", () => {
+			expect(() => {
+				v.validate({
+					collection: "com.atproto.label.record",
+					record: label({ cts: undefined }),
+				});
+			}).toThrow(InvalidRecordError);
+		});
+
+		it("rejects a label value longer than 128 characters", () => {
+			expect(() => {
+				v.validate({
+					collection: "com.atproto.label.record",
+					record: label({ val: "x".repeat(129) }),
+				});
+			}).toThrow(InvalidRecordError);
+		});
+
+		it("rejects a record key that is not a TID", () => {
+			expect(() => {
+				v.validate({
+					collection: "com.atproto.label.record",
+					record: label(),
+					rkey: "self",
+				});
+			}).toThrow(/invalid record key/i);
+		});
+	});
+
 	describe("schema set", () => {
 		const v = new RecordValidator();
 
@@ -212,6 +281,67 @@ describe("RecordValidator", () => {
 		it("loads at least the expected number of record types", () => {
 			expect(v.getLoadedSchemas().length).toBeGreaterThanOrEqual(18);
 		});
+
+		// The reference PDS validates every atproto and Bluesky record type. One
+		// the lexicon packages ship but recordSchemas leaves out is stored
+		// unvalidated, and refused under validate: true, as label records were.
+		it("registers every record schema the lexicon packages ship", () => {
+			expect(bundledRecordTypes).toContain("com.atproto.label.record");
+			expect(v.getLoadedSchemas()).toEqual(
+				expect.arrayContaining(bundledRecordTypes),
+			);
+		});
+	});
+
+	describe("record types added with the lexicons 2 packages", () => {
+		const v = new RecordValidator();
+		const tid = "3jzfcijpj2z2a";
+		const createdAt = new Date().toISOString();
+		const cases = [
+			{
+				collection: "app.bsky.actor.link",
+				rkey: tid,
+				valid: { url: "https://example.com", title: "Example", createdAt },
+				invalid: { url: "not a url", createdAt },
+			},
+			{
+				collection: "app.bsky.actor.contentVisibilityDeclaration",
+				rkey: "self",
+				valid: { hideFromAlgorithmicRecommendations: true },
+				invalid: {},
+			},
+			{
+				collection: "app.bsky.graph.referencelistoptout",
+				rkey: tid,
+				valid: {
+					subject: `at://did:plc:alice234567abcdefghijklm/app.bsky.graph.list/${tid}`,
+					createdAt,
+				},
+				invalid: { subject: "https://example.com/list", createdAt },
+			},
+		];
+
+		it.each(cases)(
+			"accepts a well-formed $collection with validate=true",
+			({ collection, rkey, valid }) => {
+				const result = v.validate({
+					collection,
+					record: valid,
+					rkey,
+					validate: true,
+				});
+				expect(result.status).toBe("valid");
+			},
+		);
+
+		it.each(cases)(
+			"rejects a malformed $collection",
+			({ collection, rkey, invalid }) => {
+				expect(() => {
+					v.validate({ collection, record: invalid, rkey });
+				}).toThrow(InvalidRecordError);
+			},
+		);
 	});
 
 	describe("shared validator instance", () => {
