@@ -1,6 +1,6 @@
 # Standalone Space Host
 
-- Status: Draft
+- Status: Draft — likely folded into [atmosphere-groups](./atmosphere-groups.md) (see its "Relationship to the standalone space host")
 - Date: 2026-08-29
 - Depends on: `@getcirrus/spaces` (the engine), the spaces alpha deps pinned there
 - Scope: a new deployable, `@getcirrus/space-host` — a dedicated space authority with no account attached. Realises S9 from [the spaces spec](../in-progress/spaces-spec.md).
@@ -15,28 +15,28 @@ The design center is the **app developer**: the host's only management surface i
 
 **App developer (primary)**
 
-- As an app developer, I want my app to offer "create a group" backed by a space host I operate, so that groups exist without electing one member's PDS to host and rule them. *Test: the app's backend creates a space over the admin API with its own service identity.*
-- As an app developer, I want to decide membership programmatically per request, so that my app's social logic — mutuals, invites, paid tiers — is the access policy. *Test: managing-app policy pointing at the app; credentials granted and refused per its `checkUserAccess` verdicts.*
-- As an app developer, I want the host to administer with service identities rather than shared tokens, so that credentials rotate and audit like everything else. *Test: an admin call signed by a non-allow-listed DID is refused; rotating the app's key requires no host change.*
+- As an app developer, I want my app to offer "create a group" backed by a space host I operate, so that groups exist without electing one member's PDS to host and rule them. _Test: the app's backend creates a space over the admin API with its own service identity._
+- As an app developer, I want to decide membership programmatically per request, so that my app's social logic — mutuals, invites, paid tiers — is the access policy. _Test: managing-app policy pointing at the app; credentials granted and refused per its `checkUserAccess` verdicts._
+- As an app developer, I want the host to administer with service identities rather than shared tokens, so that credentials rotate and audit like everything else. _Test: an admin call signed by a non-allow-listed DID is refused; rotating the app's key requires no host change._
 
 **Community operator (via the default clients)**
 
-- As a community operator, I want our spaces owned by an org DID on infrastructure we control, so that the community outlives any individual member's account. *Test: fresh deploy from the template; the reference alpha resolves the did:web document and completes a credential exchange.*
-- As a community operator, I want to manage members from a web UI I sign into with my own PDS account, so that moderation needs a browser, not a terminal. *Test: superadmin logs into the bundled UI via PDS OAuth, adds and removes a member; a non-superadmin login sees nothing.*
-- As a community operator, I want removal to lock a member out within a bounded window, so that revocation is a moderation tool and not a suggestion. *Test: remove; next credential refused; the old one fails after expiry (≤2h).*
-- As a community operator, I want to post announcements as the org itself, so that official content is attributable to the community. *Test: admin write via UI or CLI lands in the org's repo; credentialed readers see it.*
-- As a community operator, I want to survive alpha breakage with one reset command, so that pre-release protocol software doesn't need a migration plan. *Test: bump the schema constant; endpoints refuse clearly; reset; clean.*
+- As a community operator, I want our spaces owned by an org DID on infrastructure we control, so that the community outlives any individual member's account. _Test: fresh deploy from the template; the reference alpha resolves the did:web document and completes a credential exchange._
+- As a community operator, I want to manage members from a web UI I sign into with my own PDS account, so that moderation needs a browser, not a terminal. _Test: superadmin logs into the bundled UI via PDS OAuth, adds and removes a member; a non-superadmin login sees nothing._
+- As a community operator, I want removal to lock a member out within a bounded window, so that revocation is a moderation tool and not a suggestion. _Test: remove; next credential refused; the old one fails after expiry (≤2h)._
+- As a community operator, I want to post announcements as the org itself, so that official content is attributable to the community. _Test: admin write via UI or CLI lands in the org's repo; credentialed readers see it._
+- As a community operator, I want to survive alpha breakage with one reset command, so that pre-release protocol software doesn't need a migration plan. _Test: bump the schema constant; endpoints refuse clearly; reset; clean._
 
 **Member (on their own PDS — already true of the protocol; the host must not break it)**
 
-- As a member, I want to write to the community space from my own PDS with apps I already use, so that joining doesn't mean another account. *Test: writers on Cirrus and the reference alpha; the host's `listRepos` converges after each write.*
+- As a member, I want to write to the community space from my own PDS with apps I already use, so that joining doesn't mean another account. _Test: writers on Cirrus and the reference alpha; the host's `listRepos` converges after each write._
 - As a member, I want my posts stored in my own repo — exportable, deletable by me — so that leaving the community doesn't surrender my words to it.
 - As a member, I want one credential from the org to read the whole space, so that access doesn't require negotiating with every member's PDS.
 
 **Syncer operator**
 
-- As a syncer operator, I want to register once and be poked on every write, so that I can index the space without polling every member's PDS. *Test: registerNotify, then writes from two PDSes each produce a poke.*
-- As a syncer operator, I want to be told when a space is deleted, so that I drop data I have no right to hold. *Test: deleteSpace fans out notifySpaceDeleted.*
+- As a syncer operator, I want to register once and be poked on every write, so that I can index the space without polling every member's PDS. _Test: registerNotify, then writes from two PDSes each produce a poke._
+- As a syncer operator, I want to be told when a space is deleted, so that I drop data I have no right to hold. _Test: deleteSpace fans out notifySpaceDeleted._
 
 **Hosting provider (later)**
 
@@ -58,7 +58,7 @@ Three producers, no special cases:
 
 1. **App backends** sign directly with their own service identity's key.
 2. **The CLI** signs with the org's signing key from local config — the org administering itself; no additional credential exists.
-3. **The web UI** never signs anything: it OAuths against the *operator's own PDS* (requesting `rpc:` scopes for the admin lexicons with `aud` = the host DID) and asks that PDS for service JWTs via `com.atproto.server.getServiceAuth`, one per call.
+3. **The web UI** never signs anything: it OAuths against the _operator's own PDS_ (requesting `rpc:` scopes for the admin lexicons with `aud` = the host DID) and asks that PDS for service JWTs via `com.atproto.server.getServiceAuth`, one per call.
 
 When an admin performs an org action (writes into the org repo, space management), the session maps to the org identity after the allow-list check — repo and ownership checks compare against the authority DID, with the acting admin's DID logged.
 
