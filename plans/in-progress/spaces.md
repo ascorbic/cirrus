@@ -422,8 +422,9 @@ space-conformance spec, #228):
   out the credential's 10-minute lifetime).
 - Takedowns: `RepoTakendown` is declared but Cirrus has no takedown
   state; only deactivation (`RepoDeactivated`) is enforced.
-- Standalone host package (S9): the engine boundary is in place; no
-  package yet.
+- Standalone host (S9): the engine boundary is in place. Hosting is now
+  planned as atmosphere groups ([atmosphere-groups](../todo/atmosphere-groups.md)),
+  which absorbed the standalone space host plan.
 - Beta reference behaviour not ported: suppressing notification
   delivery while the operator's account is deactivated (Cirrus refuses
   credentials and `listWriters` then, but the alarm still delivers), and

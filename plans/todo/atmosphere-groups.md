@@ -5,7 +5,7 @@
 - Spec: [Atmosphere Groups](https://atmospheregroups.org/spec/) (beta, read at commit `6bb0f3a`, 2026-12-01; source at `tangled.org/atmospheregroups.org/spec`)
 - Reference host: [bluesky-social/group-host](https://github.com/bluesky-social/group-host) (Rust + SQLite + SvelteKit console, beta)
 - Depends on: `@getcirrus/spaces` (beta 0.1.0), `@getcirrus/oauth-provider`, [plc-rotation-keys](../in-progress/plc-rotation-keys.md)
-- Relates to: [standalone-space-host](./standalone-space-host.md), which this plan partly supersedes (see "Relationship to the standalone space host")
+- Supersedes: the standalone space host plan (S9 in [spaces-spec](../in-progress/spaces-spec.md)), merged in here on 2026-12-05; see "What came from the standalone space host"
 
 ## Summary
 
@@ -19,6 +19,38 @@ Cirrus already has most of the protocol: a PDS with repo and firehose, a conform
 - for real hosting, more than one account per deployment.
 
 This plan has two parts. **Member support** (phase 0) makes a Cirrus account a full group member. **Group hosting** (phases 1–4) lets a Cirrus deployment host one group, then many.
+
+## User stories
+
+**Community operator**
+
+- As a community operator, I want our spaces owned by a group identity on infrastructure we control, so that the community outlives any one member's account. _Test: fresh deploy; the reference host and a Bluesky-hosted account resolve the group's DID and complete a credential exchange._
+- As a community operator, I want to manage members, roles and join requests from a web UI I sign into with my own PDS account, so that moderation needs a browser, not a terminal. _Test: an admin signs in through their PDS and admits, re-roles and ejects a member; a member without the roles sees no management actions and is refused if they call the methods directly._
+- As a community operator, I want ejection to lock a member out within a bounded window, so that removal is a moderation tool and not a suggestion. _Test: eject; the next credential is refused, the member leaves the writer set, and the old credential fails at expiry (≤10 minutes)._
+- As a community operator, I want to post announcements as the group itself, so that official content is attributable to the community. _Test: a member whose roles allow it writes as the group; credentialed readers see it._
+- As a community operator, I want stewards to hold recovery keys, so that losing the deployment doesn't lose the group. _Test: add a recovery key; it ranks above the host key in the PLC document._
+- As a community operator, I want to survive breaking changes in the beta specs with one reset command, so that pre-release protocol software doesn't need a migration plan. _Test: bump the schema constant; endpoints refuse clearly; reset; clean._
+
+**App developer**
+
+- As an app developer, I want my app to offer "create a group" backed by a host, so that groups exist without electing one member's PDS to host and rule them. _Test (phase 2): the app creates a group through OAuth `prompt=create` or provisioning and receives a group session._
+- As an app developer, I want to act for the group with a session narrowed to the signed-in member's roles, so that my app can't do more than the member could. _Test: a session requesting `authManageAdmin` for a plain member gets only what `member` allows; a write outside it is refused._
+- As an app developer, I want to decide access to a space programmatically per request, so that my app's social logic (mutuals, paid tiers) is the access policy. _Test: a managedspace under the group's authority; credentials granted and refused per the app's `checkAccess` verdicts._
+
+**Member (on their own PDS)**
+
+- As a member, I want to join and post with my existing account and apps, so that joining doesn't mean another account. _Test: members on Cirrus and on the reference PDS write into a group space; `listWriters` converges after each write._
+- As a member, I want my posts stored in my own repo, exportable and deletable by me, so that leaving doesn't surrender my words.
+- As a member, I want invites to reach me without the group reading my other invites. _Test: two groups invite the same account; each sees only its own._
+
+**Syncer operator**
+
+- As a syncer operator, I want to register once and be told about every write, so that I can index the space without polling every member's PDS. _Test: register via `authorizeSpaceSync`, then writes from two PDSes each produce a `notifySpaceUpdate`._
+- As a syncer operator, I want to be told when a space is deleted, so that I drop data I have no right to hold.
+
+**Hosting provider (phase 2)**
+
+- As a hosting provider, I want one deployment to serve many groups, so that small communities get their own group without each running a Worker.
 
 ## How the spec splits the work
 
@@ -139,15 +171,27 @@ Personal methods (`requestJoin`, `leaveGroup`, reports, appeals) use inbound ser
 
 Join requests, the invite list, the moderation queue and history, OAuth grants and app passwords. These are SQLite tables in the group's DO, outside any repo. The spec says this state is lost when a group moves, and users re-authorize.
 
-### Relationship to the standalone space host
+### Reset and lifecycle
 
-The standalone space host was "an org's space authority with no account attached": did:web, an admin API signed with service JWTs, and no repo or firehose. A group differs in three ways:
+The same schema-version refusal and `reset` semantics as the Cirrus spaces engine. A group deployment has no person's public repo to protect, but the group's own public repo (declaration, published policies) has to stay consistent with its spaces, so reset clears the space DOs and then re-runs the bootstrap writes rather than wiping the account. `status` and `reset` work while the engine is refusing.
 
-- It is an account: a public repo for the declaration, a firehose, and did:plc.
-- Its management surface is roles and OAuth, not an admin allow-list.
-- Its admin actions are ordinary record writes into spaces.
+### What came from the standalone space host
 
-The admin-JWT design isn't needed for groups, and an app that wants "my backend manages access" already has managedspace. **Recommendation:** fold the standalone host into this plan. Its open question about the admin NSID namespace goes away, because there is no admin API to name. Keep the standalone plan's reset and schema-version material, which applies unchanged.
+The standalone space host (draft, 2026-08-29) was "an org's space authority with no account attached": did:web, no repo or firehose, and an admin API whose only credential was a method-bound service JWT from an allow-listed DID (`SUPERADMIN_DIDS`). It is merged into this plan because a group does the same job, and the spec settles what that plan left open.
+
+Kept:
+
+- The design centre of app developers first, with the bundled UI as an ordinary client of public lexicons. Here that UI is the dashboard (phase 1, step 7).
+- Its user stories, rewritten for groups above.
+- `managedspace` as the path for dynamic, app-decided membership. A group's spaces can use it as well as `org.atgrp.policy`.
+- Reset and lifecycle (above), the CLI mirroring `pds spaces` (phase 1, step 9), and multi-tenancy needing per-space authority and keypair in the engine (phase 2).
+
+Dropped:
+
+- **The admin API and its service-JWT allow-list.** Roles and member-authenticated OAuth replace it. Management actions are record writes into the members and meta spaces, checked against roles, so there is no admin NSID namespace to choose.
+- **did:web.** It can't migrate, and moving hosts is a spec goal.
+- **"No public repo, no firehose".** A group is an account: it publishes its declaration and policies.
+- **The org posting through an admin call.** Members whose roles allow it post as the group through their own session.
 
 ## Phasing
 
@@ -192,6 +236,8 @@ A Cirrus deployment whose account is a group. The group is `env.DID`, so the sin
 7. Dashboard: the existing dashboard signs in through the same member-authenticated flow. Members, roles, join requests, invites, spaces and the moderation queue are clients of the lexicons above, not of a private admin API.
 8. Conformance: a groups section in `@getcirrus/space-conformance` (or a sibling package), run in-process against Cirrus and against group-host as the reference, matching the spaces matrix.
 
+9. CLI: `pds group` (or the `pds spaces` commands extended) for create, status, members, roles, export and reset. It signs in as a member like any other client, so there is no separate operator credential.
+
 _Exit:_
 
 - _A group on Cirrus is joined and used by members on Cirrus, on Bluesky's PDS and on another group host's app._
@@ -204,7 +250,7 @@ What group-host does: one deployment hosts many groups, and people create them.
 
 - **Account DO per DID**, not `idFromName("account")`. This is the largest change in the plan: it removes the `env.DID` singleton assumption across the PDS. Route by `Host` header (`<label>.<HANDLE_DOMAIN>`) and by the `did`/`repo` param.
 - Per-group signing keys generated at creation and stored in the group's DO. The deployment holds one rotation key for all its groups, as group-host does.
-- Space DOs carry a per-space authority and keypair. The standalone plan already noted the engine needs this for multi-tenancy, but `getHostConfig()` is per class today.
+- Space DOs carry a per-space authority and keypair. `getHostConfig()` is per class today, which is enough for one group per deployment but not for many.
 - Group creation via OAuth `prompt=create`, gated by founders: operator allow-list, invite codes, or admission tokens from trusted apps (group-host's `FOUNDER_ISSUERS`). Provisioning for listed apps.
 - Wildcard handles plus custom-domain handles, relay `requestCrawl` for every group, per-group firehose.
 - Rate limits per address, group and person. Workers' rate-limit binding fits group-host's table roughly.

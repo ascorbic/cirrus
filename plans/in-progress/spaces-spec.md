@@ -260,7 +260,7 @@ Dependencies: `@atproto/space`, `@atproto/oauth-scopes` and `@atproto/syntax` pi
 
 **Phase 3 – policy and operations (S5, S8).** `managing-app` and `allowList`, client attestation, `deleteSpace` with `notifySpaceDeleted`, dashboard, export, `#atproto_space_host` in the DID document.
 
-**Later.** Standalone host package (S9), streaming `getRepo`, blob cache tagging, rate limits per credential, import once the protocol defines it.
+**Later.** Standalone host (S9, now planned as [atmosphere groups](../todo/atmosphere-groups.md)), streaming `getRepo`, blob cache tagging, rate limits per credential, import once the protocol defines it.
 
 ## Testing
 
