@@ -8,8 +8,8 @@ import { DidResolver } from "./did-resolver";
 import { getAtprotoServiceEndpoint } from "@atcute/identity";
 import {
 	isDid,
-	parseResourceUri,
-	type ParsedResourceUri,
+	parsePublicResourceUri,
+	type ParsedPublicResourceUri,
 } from "@atcute/lexicons/syntax";
 import { createServiceJwt } from "./service-auth";
 import { ScopeMissingError, permissionsFor } from "@getcirrus/oauth-provider";
@@ -337,9 +337,9 @@ async function resolveFeedGenDid(
 	didResolver: DidResolver,
 	localRepo?: LocalFeedRepository,
 ): Promise<string | null> {
-	let parsed: ParsedResourceUri;
+	let parsed: ParsedPublicResourceUri;
 	try {
-		parsed = parseResourceUri(feed);
+		parsed = parsePublicResourceUri(feed);
 	} catch {
 		return null;
 	}

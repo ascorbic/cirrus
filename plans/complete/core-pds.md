@@ -73,11 +73,11 @@ A single-user AT Protocol Personal Data Server (PDS) implemented on Cloudflare W
 
 ### Lexicon Validation (Phase 8)
 
-- ✅ `RecordValidator` class using `@atcute/lexicons` 2 (originally `@atproto/lexicon`)
+- ✅ `RecordValidator` class using `@atcute/lexicons` 3 (originally `@atproto/lexicon`)
 - ✅ Optimistic validation strategy (fail-open)
-- ✅ Pre-compiled schemas from `@atcute/atproto` and `@atcute/bluesky` 4, covering every record type they ship (originally dynamic loading via Vite glob imports)
+- ✅ Pre-compiled schemas from `@atcute/atproto` and `@atcute/bluesky` 5, covering every record type they ship (originally dynamic loading via Vite glob imports)
 - ✅ Validation integrated into mutation endpoints
-- Known gap: the `@atcute` generator emits a lexicon `minimum: 0` with no `maximum` only as a doc comment, and `@atcute/lexicons` 2 accepts negative integers, so negative `app.bsky.richtext.facet` byte offsets (and the deprecated `app.bsky.feed.post#textSlice`) pass validation; the reference PDS refuses them
+- Known gap: the `@atcute` generator emits a lexicon `minimum: 0` with no `maximum` only as a doc comment, and `@atcute/lexicons` accepts negative integers, so negative `app.bsky.richtext.facet` byte offsets (and the deprecated `app.bsky.feed.post#textSlice`) pass validation; the reference PDS refuses them
 
 ### Account Migration (Phase 9)
 
@@ -167,7 +167,7 @@ All dependencies are Workers-compatible:
 - `@atproto/repo` - Core MST and repository operations
 - `@atproto/crypto` - Cryptographic operations
 - `@atproto/syntax` - Protocol utilities
-- `@atcute/lexicons`, `@atcute/atproto`, `@atcute/bluesky` - Schema validation (lexicons 2 generation)
+- `@atcute/lexicons`, `@atcute/atproto`, `@atcute/bluesky` - Schema validation (lexicons 3 generation)
 - `@atproto/lex-cbor` - CBOR encoding
 - `@atproto/common-web` - Common utilities
 - `hono` - HTTP router

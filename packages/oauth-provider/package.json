@@ -20,12 +20,12 @@
 		"check": "publint && attw --pack --ignore-rules=cjs-resolves-to-esm"
 	},
 	"dependencies": {
-		"@atcute/crypto": "^2.3.0",
-		"@atcute/identity": "^2.0.2",
-		"@atcute/identity-resolver": "^2.0.3",
-		"@atcute/lexicon-resolver": "^1.0.2",
-		"@atcute/lexicons": "^2.1.1",
-		"@atcute/repo": "^1.1.1",
+		"@atcute/crypto": "^3.0.0",
+		"@atcute/identity": "^3.0.0",
+		"@atcute/identity-resolver": "^3.0.0",
+		"@atcute/lexicon-resolver": "^2.0.0",
+		"@atcute/lexicons": "^3.0.0",
+		"@atcute/repo": "^2.0.0",
 		"@atproto/oauth-scopes": "^0.6.0",
 		"@atproto/oauth-types": "^0.6.3",
 		"@atproto/syntax": "^0.8.0",

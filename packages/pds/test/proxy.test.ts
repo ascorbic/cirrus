@@ -384,6 +384,57 @@ describe("XRPC Service Proxying", () => {
 			expect(decodeJwtPayload(capturedAuth).aud).toBe("did:web:api.bsky.app");
 		});
 
+		// Feed generators are public records, so a space record URI is not a
+		// feed, even when its repo, collection and rkey name an owned feed
+		// generator record. @atcute/lexicons 3's parseResourceUri accepts space
+		// URIs, so feed resolution parses public URIs only and lets the AppView
+		// answer anything else, as it does for any feed it cannot resolve.
+		it("does not resolve a space record URI as a feed", async () => {
+			const rkey = "space-uri-feed";
+			const create = await worker.fetch(
+				new Request("http://pds.test/xrpc/com.atproto.repo.createRecord", {
+					method: "POST",
+					headers: {
+						Authorization: `Bearer ${authToken}`,
+						"Content-Type": "application/json",
+					},
+					body: JSON.stringify({
+						repo: env.DID,
+						collection: "app.bsky.feed.generator",
+						rkey,
+						record: {
+							$type: "app.bsky.feed.generator",
+							did: "did:web:local-feed.example.com",
+							displayName: "Local feed",
+							createdAt: new Date().toISOString(),
+						},
+					}),
+				}),
+				env,
+			);
+			expect(create.status).toBe(200);
+			let capturedAuth: string | null = null;
+			const fetchMock = vi.fn(
+				async (input: RequestInfo | URL, init?: RequestInit) => {
+					if (new URL(String(input)).hostname === "relay.invalid") {
+						return Response.json({});
+					}
+					capturedAuth = new Headers(init?.headers).get("Authorization");
+					return Response.json({ feed: [] });
+				},
+			);
+			vi.stubGlobal("fetch", fetchMock);
+			const feed = `at:space/${env.DID}/com.example.space/main/${env.DID}/app.bsky.feed.generator/${rkey}`;
+			await worker.fetch(
+				new Request(
+					`http://pds.test/xrpc/app.bsky.feed.getFeed?feed=${encodeURIComponent(feed)}`,
+					{ headers: { Authorization: `Bearer ${authToken}` } },
+				),
+				env,
+			);
+			expect(decodeJwtPayload(capturedAuth).aud).toBe("did:web:api.bsky.app");
+		});
+
 		it("mints the service JWT with aud of the feed generator, not the appview", async () => {
 			let capturedAuth: string | null = null;
 

@@ -38,6 +38,8 @@ import {
 import {
 	ComAtprotoLabelRecord,
 	ComAtprotoLexiconSchema,
+	ComAtprotoMemberspaceMember,
+	ComAtprotoSpacePolicy,
 } from "@atcute/atproto";
 
 type AnyRecordSchema = RecordSchema<ObjectSchema, RecordKeySchema>;
@@ -78,6 +80,10 @@ const recordSchemas: Record<string, AnyRecordSchema> = {
 		ComAtprotoLabelRecord.mainSchema as AnyRecordSchema,
 	"com.atproto.lexicon.schema":
 		ComAtprotoLexiconSchema.mainSchema as AnyRecordSchema,
+	"com.atproto.memberspace.member":
+		ComAtprotoMemberspaceMember.mainSchema as AnyRecordSchema,
+	"com.atproto.space.policy":
+		ComAtprotoSpacePolicy.mainSchema as AnyRecordSchema,
 };
 
 export type ValidationStatus = "valid" | "unknown";

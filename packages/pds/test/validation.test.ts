@@ -293,7 +293,7 @@ describe("RecordValidator", () => {
 		});
 	});
 
-	describe("record types added with the lexicons 2 packages", () => {
+	describe("record types added with the @atcute upgrade", () => {
 		const v = new RecordValidator();
 		const tid = "3jzfcijpj2z2a";
 		const createdAt = new Date().toISOString();
@@ -318,6 +318,31 @@ describe("RecordValidator", () => {
 					createdAt,
 				},
 				invalid: { subject: "https://example.com/list", createdAt },
+			},
+			{
+				collection: "com.atproto.space.policy",
+				rkey: "self",
+				valid: {
+					policy: {
+						$type: "com.atproto.memberspace.policy",
+						publicRead: false,
+						publicWrite: false,
+						publishPolicy: true,
+						publishMembers: false,
+					},
+				},
+				invalid: {
+					policy: {
+						$type: "com.atproto.memberspace.policy",
+						publicRead: "yes",
+					},
+				},
+			},
+			{
+				collection: "com.atproto.memberspace.member",
+				rkey: "did:plc:alice234567abcdefghijklm",
+				valid: { read: true, write: false },
+				invalid: { read: true },
 			},
 		];
 
