@@ -517,7 +517,7 @@ async function updatePlcHandle(
 
 	const res = await fetch(`${PLC_DIRECTORY}/${c.env.DID}`, {
 		method: "POST",
-		headers: { "Content-Type": "application/json" },
+		headers: plcSubmitHeaders(signedOp),
 		body: JSON.stringify(signedOp),
 	});
 
