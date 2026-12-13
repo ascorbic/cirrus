@@ -29,7 +29,7 @@ import {
 } from "../migration-token";
 import {
 	getLatestPlcOperation,
-	PLC_DIRECTORY,
+	plcDirectoryUrl,
 	plcSubmitHeaders,
 	signOperation,
 	type PlcOperationChanges,
@@ -277,7 +277,10 @@ export async function signPlcOperation(
 	}
 
 	// Get current PLC state to build the update
-	const currentOp = await getLatestPlcOperation(c.env.DID);
+	const currentOp = await getLatestPlcOperation(
+		c.env.DID,
+		plcDirectoryUrl(c.env),
+	);
 	if (!currentOp || currentOp.operation.type !== "plc_operation") {
 		return c.json(
 			{
@@ -341,7 +344,7 @@ export async function submitPlcOperation(
 		);
 	}
 
-	const res = await fetch(`${PLC_DIRECTORY}/${c.env.DID}`, {
+	const res = await fetch(`${plcDirectoryUrl(c.env)}/${c.env.DID}`, {
 		method: "POST",
 		headers: plcSubmitHeaders(operation),
 		body: JSON.stringify(operation),
@@ -465,7 +468,10 @@ async function updatePlcHandle(
 	c: Context<AuthedAppEnv>,
 	handle: string,
 ): Promise<Response | null> {
-	const current = await getLatestPlcOperation(c.env.DID);
+	const current = await getLatestPlcOperation(
+		c.env.DID,
+		plcDirectoryUrl(c.env),
+	);
 	if (!current || current.operation.type !== "plc_operation") {
 		return c.json(
 			{
@@ -515,7 +521,7 @@ async function updatePlcHandle(
 		keypair,
 	);
 
-	const res = await fetch(`${PLC_DIRECTORY}/${c.env.DID}`, {
+	const res = await fetch(`${plcDirectoryUrl(c.env)}/${c.env.DID}`, {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify(signedOp),

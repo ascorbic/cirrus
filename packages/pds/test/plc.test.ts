@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { withHandle } from "../src/plc";
+import { plcDirectoryUrl, withHandle } from "../src/plc";
+
+describe("plcDirectoryUrl", () => {
+	it("defaults to plc.directory when PLC_URL is unset or empty", () => {
+		expect(plcDirectoryUrl({})).toBe("https://plc.directory");
+		expect(plcDirectoryUrl({ PLC_URL: "" })).toBe("https://plc.directory");
+	});
+
+	it("uses PLC_URL, without a trailing slash", () => {
+		expect(plcDirectoryUrl({ PLC_URL: "http://localhost:2582" })).toBe(
+			"http://localhost:2582",
+		);
+		expect(plcDirectoryUrl({ PLC_URL: "https://plc.test/" })).toBe(
+			"https://plc.test",
+		);
+	});
+});
 
 describe("withHandle", () => {
 	it("replaces the first at:// entry and keeps other entries", () => {

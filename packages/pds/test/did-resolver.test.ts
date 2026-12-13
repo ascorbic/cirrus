@@ -1,7 +1,42 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
+import { DidResolver } from "../src/did-resolver";
 import { parseProxyHeader } from "../src/xrpc-proxy";
 
 describe("DID Resolver", () => {
+	describe("plcUrl", () => {
+		const did = "did:plc:ewvi7nxzyoun6zhxrhs64oiz";
+
+		afterEach(() => {
+			vi.unstubAllGlobals();
+		});
+
+		async function resolvedFrom(resolver: DidResolver): Promise<string[]> {
+			const fetchMock = vi.fn(async (_input: RequestInfo | URL) =>
+				Response.json({
+					"@context": ["https://www.w3.org/ns/did/v1"],
+					id: did,
+				}),
+			);
+			vi.stubGlobal("fetch", fetchMock);
+			expect((await resolver.resolve(did))?.id).toBe(did);
+			return fetchMock.mock.calls.map(
+				([input]) => new URL(String(input)).origin,
+			);
+		}
+
+		it("resolves did:plc DIDs from plc.directory by default", async () => {
+			expect(await resolvedFrom(new DidResolver())).toEqual([
+				"https://plc.directory",
+			]);
+		});
+
+		it("resolves did:plc DIDs from the given directory", async () => {
+			expect(
+				await resolvedFrom(new DidResolver({ plcUrl: "https://plc.test" })),
+			).toEqual(["https://plc.test"]);
+		});
+	});
+
 	describe("parseProxyHeader", () => {
 		it("should parse valid proxy header", () => {
 			const result = parseProxyHeader("did:web:example.com#atproto_labeler");

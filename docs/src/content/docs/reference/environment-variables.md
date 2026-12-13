@@ -49,6 +49,14 @@ Cloudflare location hint for the Durable Object. Values: `auto`, `eu`, `wnam`, `
 
 **Cannot be changed after the first deploy.** See [Data placement](/concepts/data-placement/).
 
+### `PLC_URL` (optional, default `https://plc.directory`)
+
+The PLC directory the Worker uses to resolve `did:plc` DIDs and to read and submit the account's PLC operations. Give the origin only, without a path. Example:
+
+- `http://localhost:2582`
+
+Only for running against a private PLC directory, such as in a test stack. Leave it unset otherwise: an account on the public network needs the public directory. The `pds` CLI does not read it and always uses `https://plc.directory`, so `pds identity`, `pds rotation-keys` and `pds spaces kem --publish` do not work for an account that exists only in a private directory.
+
 ## Secrets
 
 These are Worker secrets in production and live in `.dev.vars` for local development. Set with `pnpm wrangler secret put <name>` or push from `.dev.vars` with `pnpm pds init --production`.

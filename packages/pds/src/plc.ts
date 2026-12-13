@@ -8,6 +8,14 @@ import { base64url } from "jose";
 export const PLC_DIRECTORY = "https://plc.directory";
 
 /**
+ * The PLC directory the Worker uses: PLC_URL if set, otherwise
+ * plc.directory. Has no trailing slash, so paths can be appended.
+ */
+export function plcDirectoryUrl(env: { PLC_URL?: string }): string {
+	return (env.PLC_URL || PLC_DIRECTORY).replace(/\/+$/, "");
+}
+
+/**
  * Headers for submitting a PLC operation (POST /{did}). An update (any
  * operation with a `prev`) carries `If-Match: *`, which tells the directory
  * the DID already exists, so it is rate-limited per identifier rather than

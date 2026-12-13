@@ -67,6 +67,13 @@ export interface PDSEnv {
 	 */
 	RELAYS?: string;
 	/**
+	 * Origin of the PLC directory used to resolve did:plc DIDs and to read
+	 * and submit this account's PLC operations, e.g. http://localhost:2582.
+	 * For running against a private directory, such as in a test stack.
+	 * Defaults to https://plc.directory
+	 */
+	PLC_URL?: string;
+	/**
 	 * Atproto spaces (alpha). Unset or anything but "true" disables every
 	 * space and memberspace route; they fall through to the proxy like any
 	 * unknown method.

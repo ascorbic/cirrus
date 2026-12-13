@@ -11,6 +11,7 @@ import { isDid, isHandle } from "@atcute/lexicons/syntax";
 import { requireAuth } from "./middleware/auth";
 import { DidResolver } from "./did-resolver";
 import { WorkersDidCache } from "./did-cache";
+import { plcDirectoryUrl } from "./plc";
 import {
 	handleXrpcProxy,
 	handleGetFeedProxy,
@@ -70,7 +71,7 @@ if (!isHandle(env.HANDLE)) {
 const didResolver = new DidResolver({
 	didCache: new WorkersDidCache(),
 	timeout: 3000, // 3 second timeout for DID resolution
-	plcUrl: "https://plc.directory",
+	plcUrl: plcDirectoryUrl(env),
 });
 
 // Lazy-loaded keypair for service auth
