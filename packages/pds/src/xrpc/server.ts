@@ -2,6 +2,7 @@ import type { Context } from "hono";
 import { hash as bcryptHash } from "bcryptjs";
 import type { AccountDurableObject } from "../account-do";
 import { getHandle } from "./identity";
+import { MAX_BLOB_SIZE } from "./repo";
 import { createServiceJwt, getSigningKeypair } from "../service-auth";
 import { getProvider } from "../oauth";
 import {
@@ -43,6 +44,7 @@ export async function describeServer(c: Context<AppEnv>): Promise<Response> {
 		did: c.env.DID,
 		availableUserDomains: [],
 		inviteCodeRequired: false,
+		blobUploadLimit: MAX_BLOB_SIZE,
 	});
 }
 

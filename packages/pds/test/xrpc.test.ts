@@ -279,6 +279,7 @@ describe("XRPC Endpoints", () => {
 				did: env.DID,
 				availableUserDomains: [],
 				inviteCodeRequired: false,
+				blobUploadLimit: 60 * 1024 * 1024,
 			});
 		});
 

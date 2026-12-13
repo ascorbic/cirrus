@@ -637,6 +637,12 @@ export async function applyWrites(
 	}
 }
 
+/**
+ * Largest blob `uploadBlob` accepts, in bytes. `describeServer` reports it as
+ * `blobUploadLimit`.
+ */
+export const MAX_BLOB_SIZE = 60 * 1024 * 1024;
+
 export async function uploadBlob(
 	c: Context<AuthedAppEnv>,
 	accountDO: DurableObjectStub<AccountDurableObject>,
@@ -678,7 +684,6 @@ export async function uploadBlob(
 	contentType = effective;
 
 	// Size limit check (60MB)
-	const MAX_BLOB_SIZE = 60 * 1024 * 1024;
 	if (bytes.length > MAX_BLOB_SIZE) {
 		return c.json(
 			{

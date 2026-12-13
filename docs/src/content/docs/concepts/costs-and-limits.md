@@ -50,7 +50,7 @@ These are limits set by Cirrus or by the platform that cannot be raised without 
 | WebSocket message size                  | 1 MB                       | Cloudflare Workers         |
 | Concurrent WebSocket connections per DO | thousands (no hard limit)  | Cloudflare Durable Objects |
 
-The 60 MB blob limit is hardcoded in `uploadBlob`. That covers full-resolution photos and short videos. The Bluesky app will compress video before uploading the blob, and places its own limits on file sizes. However other apps might upload larger files. Anything larger has to be split, hosted externally, or compressed before upload.
+The 60 MB blob limit is hardcoded in `uploadBlob`, and `describeServer` reports it as `blobUploadLimit` so clients can check a file's size before uploading it. That covers full-resolution photos and short videos. The Bluesky app will compress video before uploading the blob, and places its own limits on file sizes. However other apps might upload larger files. Anything larger has to be split, hosted externally, or compressed before upload.
 
 The 10 GB SQLite limit is the ceiling for the repository size. The repository is the metadata — record values, MST nodes, commit log. Blobs are not counted. A heavily-used personal account is in the low hundreds of MB.
 
