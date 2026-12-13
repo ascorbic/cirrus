@@ -785,7 +785,7 @@ describe("com.atproto.identity.updateHandle", () => {
 
 		it("writes the new handle to the PLC directory, signed with the signing key", async () => {
 			const current = await currentOperation();
-			const { posted } = mockNetwork({
+			const { fetchMock, posted } = mockNetwork({
 				dns: { [NEW_HANDLE]: PLC_DID },
 				plcOperation: current,
 			});
@@ -796,6 +796,12 @@ describe("com.atproto.identity.updateHandle", () => {
 			);
 			expect(response.status).toBe(200);
 			expect(posted).toHaveLength(1);
+
+			// An update: rate-limited per identifier, not per (shared) IP.
+			const post = fetchMock.mock.calls.find(
+				([, init]) => init?.method === "POST",
+			);
+			expect(new Headers(post?.[1]?.headers).get("If-Match")).toBe("*");
 
 			const { sig, ...unsigned } = posted[0]!;
 			expect(unsigned).toEqual({
