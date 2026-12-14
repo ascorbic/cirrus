@@ -402,6 +402,7 @@ The PDS uses environment variables for configuration. Public values go in `wrang
 | `SIGNING_KEY_PUBLIC` | Public key for DID document (multibase)    |
 | `INITIAL_ACTIVE`     | Whether account starts active (true/false) |
 | `DATA_LOCATION`      | Data placement (optional, see below)       |
+| `PLC_URL`            | Private PLC directory (optional, testing)  |
 
 ### Secrets
 

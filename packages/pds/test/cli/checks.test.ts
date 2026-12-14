@@ -1,13 +1,15 @@
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import {
 	checkBlobsImported,
+	checkDidDocument,
+	checkDidResolution,
 	checkPlcRotationKeys,
 	checkRepoComplete,
 	countMissingBlobs,
 } from "../../src/cli/utils/checks.js";
-import type {
-	MigrationStatus,
+import {
 	PDSClient,
+	type MigrationStatus,
 } from "../../src/cli/utils/pds-client.js";
 import type { PlcDirectoryClient } from "../../src/cli/utils/plc-client.js";
 
@@ -28,6 +30,71 @@ function plcWith(operation: Record<string, unknown> | null) {
 		getLatestOperation: vi.fn(async () => (operation ? { operation } : null)),
 	} as unknown as PlcDirectoryClient;
 }
+
+describe("PLC directory", () => {
+	const PLC_DID = "did:plc:ewvi7nxzyoun6zhxrhs64oiz";
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	/** Serve the DID document from one directory only. */
+	function mockDirectory(plcUrl: string) {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (input: RequestInfo | URL) =>
+				new URL(String(input)).origin === plcUrl
+					? Response.json({
+							"@context": ["https://www.w3.org/ns/did/v1"],
+							id: PLC_DID,
+							service: [
+								{
+									id: "#atproto_pds",
+									type: "AtprotoPersonalDataServer",
+									serviceEndpoint: "https://pds.test",
+								},
+							],
+						})
+					: new Response("Not Found", { status: 404 }),
+			),
+		);
+	}
+
+	it("checkDidDocument resolves from the given directory", async () => {
+		mockDirectory("https://plc.test");
+		const check = (plcUrl: string) =>
+			checkDidDocument(PLC_DID, "https://pds.test", plcUrl);
+		expect((await check("https://plc.test")).ok).toBe(true);
+		expect((await check("https://plc.directory")).ok).toBe(false);
+	});
+
+	it("checkDidResolution resolves from the given directory and names it", async () => {
+		mockDirectory("http://localhost:2582");
+		expect(
+			await checkDidResolution(
+				new PDSClient("https://pds.test"),
+				PLC_DID,
+				"pds.test",
+				"http://localhost:2582",
+			),
+		).toEqual({
+			ok: true,
+			pdsEndpoint: "https://pds.test",
+			resolveMethod: "localhost:2582",
+		});
+	});
+
+	it("checkDidResolution names plc.directory", async () => {
+		mockDirectory("https://plc.directory");
+		const result = await checkDidResolution(
+			new PDSClient("https://pds.test"),
+			PLC_DID,
+			"pds.test",
+			"https://plc.directory",
+		);
+		expect(result.resolveMethod).toBe("plc.directory");
+	});
+});
 
 describe("checkPlcRotationKeys", () => {
 	it("reports that the PDS can sign, with the number of other keys", async () => {

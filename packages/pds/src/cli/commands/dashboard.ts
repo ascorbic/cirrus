@@ -4,7 +4,7 @@
 import { defineCommand } from "citty";
 import pc from "picocolors";
 import { decodeAll } from "@atproto/lex-cbor";
-import { getVars } from "../utils/wrangler.js";
+import { getPlcUrl, getVars } from "../utils/wrangler.js";
 import { readDevVars } from "../utils/dotenv.js";
 import { PDSClient } from "../utils/pds-client.js";
 import { getTargetUrl } from "../utils/cli-helpers.js";
@@ -422,13 +422,14 @@ async function fetchIdentityChecks(
 	handle: string,
 	did: string,
 	pdsHostname: string,
+	plcUrl: string,
 	state: DashboardState,
 	render: () => void,
 ): Promise<void> {
 	try {
 		const [handleResult, didResult] = await Promise.all([
 			checkHandleResolutionDetailed(client, handle, did),
-			checkDidResolution(client, did, pdsHostname),
+			checkDidResolution(client, did, pdsHostname, plcUrl),
 		]);
 		state.handleCheck = {
 			ok: handleResult.ok,
@@ -823,6 +824,7 @@ export const dashboardCommand = defineCommand({
 		const handle = config.HANDLE ?? "";
 		const did = config.DID ?? "";
 		const pdsHostname = config.PDS_HOSTNAME ?? "";
+		const plcUrl = getPlcUrl(isDev);
 
 		if (!authToken) {
 			console.error(
@@ -899,7 +901,15 @@ export const dashboardCommand = defineCommand({
 			fetchFirehoseStatus(client, state, render),
 			fetchAccountStatus(client, state, render),
 			fetchNotifications(client, state, render),
-			fetchIdentityChecks(client, handle, did, pdsHostname, state, render),
+			fetchIdentityChecks(
+				client,
+				handle,
+				did,
+				pdsHostname,
+				plcUrl,
+				state,
+				render,
+			),
 		]);
 		// Relay host status can run in parallel too
 		await fetchRelayHostStatus(client, pdsHostname, state, render);
@@ -931,6 +941,7 @@ export const dashboardCommand = defineCommand({
 						handle,
 						did,
 						pdsHostname,
+						plcUrl,
 						state,
 						render,
 					),

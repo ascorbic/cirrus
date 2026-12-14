@@ -5,7 +5,7 @@ import { defineCommand } from "citty";
 import * as p from "@clack/prompts";
 import type { Did } from "@atcute/lexicons";
 import pc from "picocolors";
-import { getVars } from "../utils/wrangler.js";
+import { getPlcUrl, getVars } from "../utils/wrangler.js";
 import { readDevVars } from "../utils/dotenv.js";
 import { PDSClient, type MigrationStatus } from "../utils/pds-client.js";
 import {
@@ -37,6 +37,7 @@ async function runChecks(
 	handle: string,
 	did: string,
 	pdsUrl: string,
+	plcUrl: string,
 	status: MigrationStatus,
 ): Promise<Check[]> {
 	const checks: Check[] = [];
@@ -48,7 +49,7 @@ async function runChecks(
 
 	// Check 2: DID document points to this PDS
 	p.log.step("Checking DID document...");
-	const didResult = await checkDidDocument(did, pdsUrl);
+	const didResult = await checkDidDocument(did, pdsUrl, plcUrl);
 	checks.push({ name: "DID", ...didResult });
 
 	// Check 3: Repo is complete (has records and all blobs imported)
@@ -256,7 +257,14 @@ export const activateCommand = defineCommand({
 		// Run pre-activation checks
 		p.log.info("");
 		p.log.info(pc.bold("Pre-activation checks:"));
-		const checks = await runChecks(client, handle, did, targetUrl, status);
+		const checks = await runChecks(
+			client,
+			handle,
+			did,
+			targetUrl,
+			getPlcUrl(isDev),
+			status,
+		);
 
 		// Display results
 		console.log("");

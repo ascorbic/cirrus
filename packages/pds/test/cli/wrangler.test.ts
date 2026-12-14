@@ -6,6 +6,7 @@ import {
 	setVar,
 	setVars,
 	getVars,
+	getPlcUrl,
 	parseSecretListOutput,
 } from "../../src/cli/utils/wrangler.js";
 
@@ -56,6 +57,36 @@ describe("wrangler utilities", () => {
 
 			const result = getVars();
 			expect(result).toEqual({});
+		});
+	});
+
+	describe("getPlcUrl", () => {
+		function writeDevVars(content: string) {
+			writeFileSync(join(tempDir, ".dev.vars"), content);
+		}
+
+		it("defaults to plc.directory", () => {
+			writeConfig({ name: "test-worker" });
+			expect(getPlcUrl(false)).toBe("https://plc.directory");
+			expect(getPlcUrl(true)).toBe("https://plc.directory");
+		});
+
+		it("uses PLC_URL from the wrangler config", () => {
+			writeConfig({ vars: { PLC_URL: "https://plc.test/" } });
+			expect(getPlcUrl(false)).toBe("https://plc.test");
+			expect(getPlcUrl(true)).toBe("https://plc.test");
+		});
+
+		it("ignores .dev.vars for a deployed PDS", () => {
+			writeConfig({ name: "test-worker" });
+			writeDevVars("PLC_URL=http://localhost:2582\n");
+			expect(getPlcUrl(false)).toBe("https://plc.directory");
+		});
+
+		it("prefers .dev.vars for the local dev server, as wrangler does", () => {
+			writeConfig({ vars: { PLC_URL: "https://plc.test" } });
+			writeDevVars("PLC_URL=http://localhost:2582\n");
+			expect(getPlcUrl(true)).toBe("http://localhost:2582");
 		});
 	});
 

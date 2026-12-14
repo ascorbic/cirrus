@@ -158,6 +158,36 @@ describe("Identity Endpoints", () => {
 			expect(response.status).toBe(200);
 		});
 
+		it("forwards the operation to the directory set in PLC_URL", async () => {
+			const fetchMock = vi.fn(
+				async (_input: RequestInfo | URL, _init?: RequestInit) =>
+					new Response(null, { status: 200 }),
+			);
+			vi.stubGlobal("fetch", fetchMock);
+
+			const response = await app.fetch(
+				new Request(
+					"http://pds.test/xrpc/com.atproto.identity.submitPlcOperation",
+					{
+						method: "POST",
+						headers: {
+							"Content-Type": "application/json",
+							Authorization: `Bearer ${env.AUTH_TOKEN}`,
+						},
+						body: JSON.stringify({
+							operation: { type: "plc_operation", prev: "bafyreid" },
+						}),
+					},
+				),
+				{ ...env, PLC_URL: "https://plc.test" } as PDSEnv,
+			);
+
+			expect(response.status).toBe(200);
+			expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual([
+				`https://plc.test/${env.DID}`,
+			]);
+		});
+
 		it("surfaces PLC directory errors to the caller", async () => {
 			const fetchMock = vi.fn(
 				async () =>
@@ -212,12 +242,15 @@ describe("Identity Endpoints", () => {
 			return (await Secp256k1Keypair.import(env.SIGNING_KEY)).did();
 		}
 
-		function mockAuditLog(operation: Record<string, unknown>) {
+		function mockAuditLog(
+			operation: Record<string, unknown>,
+			plcUrl = "https://plc.directory",
+		) {
 			vi.stubGlobal(
 				"fetch",
 				vi.fn(async (input: RequestInfo | URL) => {
 					const url = input instanceof Request ? input.url : input.toString();
-					expect(url).toBe(`https://plc.directory/${env.DID}/log/audit`);
+					expect(url).toBe(`${plcUrl}/${env.DID}/log/audit`);
 					return Response.json([
 						{
 							did: env.DID,
@@ -238,24 +271,24 @@ describe("Identity Endpoints", () => {
 			);
 		}
 
-		async function sign(body: Record<string, unknown>) {
-			return worker.fetch(
-				new Request(
-					"http://pds.test/xrpc/com.atproto.identity.signPlcOperation",
-					{
-						method: "POST",
-						headers: {
-							"Content-Type": "application/json",
-							Authorization: `Bearer ${env.AUTH_TOKEN}`,
-						},
-						body: JSON.stringify({
-							token: await createMigrationToken(env.DID, env.JWT_SECRET),
-							...body,
-						}),
+		async function sign(body: Record<string, unknown>, customEnv?: PDSEnv) {
+			const request = new Request(
+				"http://pds.test/xrpc/com.atproto.identity.signPlcOperation",
+				{
+					method: "POST",
+					headers: {
+						"Content-Type": "application/json",
+						Authorization: `Bearer ${env.AUTH_TOKEN}`,
 					},
-				),
-				env,
+					body: JSON.stringify({
+						token: await createMigrationToken(env.DID, env.JWT_SECRET),
+						...body,
+					}),
+				},
 			);
+			return customEnv
+				? app.fetch(request, customEnv)
+				: worker.fetch(request, env);
 		}
 
 		it("signs the requested changes on top of the current operation", async () => {
@@ -286,6 +319,26 @@ describe("Identity Endpoints", () => {
 			expect(
 				await verifySignature(key, encode(unsigned), base64url.decode(sig)),
 			).toBe(true);
+		});
+
+		it("reads the current operation from the directory set in PLC_URL", async () => {
+			const key = await signingDid();
+			mockAuditLog(
+				{
+					type: "plc_operation",
+					rotationKeys: [key],
+					verificationMethods: { atproto: key },
+					alsoKnownAs: ["at://alice.example.com"],
+					services,
+				},
+				"https://plc.test",
+			);
+
+			const response = await sign({}, {
+				...env,
+				PLC_URL: "https://plc.test",
+			} as PDSEnv);
+			expect(response.status).toBe(200);
 		});
 
 		it("refuses when the signing key is not a rotation key", async () => {
@@ -487,6 +540,7 @@ describe("com.atproto.identity.updateHandle", () => {
 		wellKnown?: Record<string, string>;
 		plcOperation?: Record<string, unknown>;
 		plcPostResponse?: Response;
+		plcOrigin?: string;
 	}) {
 		const posted: Array<Record<string, unknown>> = [];
 		const fetchMock = vi.fn(
@@ -517,7 +571,7 @@ describe("com.atproto.identity.updateHandle", () => {
 						? new Response(did)
 						: new Response("Not Found", { status: 404 });
 				}
-				if (url.origin === "https://plc.directory") {
+				if (url.origin === (opts.plcOrigin ?? "https://plc.directory")) {
 					if (init?.method === "POST") {
 						posted.push(JSON.parse(init.body as string));
 						return opts.plcPostResponse ?? new Response(null, { status: 200 });
@@ -819,6 +873,30 @@ describe("com.atproto.identity.updateHandle", () => {
 					NEW_HANDLE,
 				);
 			});
+		});
+
+		it("reads from and submits to the directory set in PLC_URL", async () => {
+			// Requests to any other directory fail the test.
+			const { fetchMock, posted } = mockNetwork({
+				dns: { [NEW_HANDLE]: PLC_DID },
+				plcOperation: await currentOperation(),
+				plcOrigin: "https://plc.test",
+			});
+
+			const response = await updateHandle(
+				{ handle: NEW_HANDLE },
+				{ env: { ...plcEnv, PLC_URL: "https://plc.test" } },
+			);
+			expect(response.status).toBe(200);
+			expect(posted).toHaveLength(1);
+			expect(
+				fetchMock.mock.calls
+					.map(([input]) => String(input))
+					.filter((url) => url.startsWith("https://plc.test")),
+			).toEqual([
+				`https://plc.test/${PLC_DID}/log/audit`,
+				`https://plc.test/${PLC_DID}`,
+			]);
 		});
 
 		it("skips the PLC update when the directory already has the handle", async () => {

@@ -25,6 +25,7 @@ import {
 import { compare } from "bcryptjs";
 import type { PDSEnv } from "./types";
 import type { AccountDurableObject } from "./account-do";
+import { plcCacheKey, plcDirectoryUrl } from "./plc";
 import { getHandle } from "./xrpc/identity";
 import {
 	getAuthenticationOptions,
@@ -38,14 +39,16 @@ import {
  * doesn't have, so it's safe to share.
  */
 let networkPermissionSetResolver: PermissionSetResolver | undefined;
-function getNetworkPermissionSetResolver(): PermissionSetResolver {
+function getNetworkPermissionSetResolver(
+	plcUrl: string,
+): PermissionSetResolver {
 	if (!networkPermissionSetResolver) {
 		networkPermissionSetResolver = createAtcutePermissionSetResolver({
 			dohUrl: "https://mozilla.cloudflare-dns.com/dns-query",
 			didDocumentResolver: new CompositeDidDocumentResolver({
 				methods: {
 					plc: new PlcDidDocumentResolver({
-						apiUrl: "https://plc.directory",
+						apiUrl: plcUrl,
 					}),
 					web: new WebDidDocumentResolver({}),
 				},
@@ -72,10 +75,11 @@ function getNetworkPermissionSetResolver(): PermissionSetResolver {
  */
 const inflightRefresh = new Map<string, Promise<LexiconPermissionSet | null>>();
 
-function createCachedPermissionSetResolver(
+export function createCachedPermissionSetResolver(
 	accountDO: DurableObjectStub<AccountDurableObject>,
+	plcUrl: string,
+	network = getNetworkPermissionSetResolver(plcUrl),
 ): PermissionSetResolver {
-	const network = getNetworkPermissionSetResolver();
 	const fetchAndStore = (
 		nsid: string,
 	): Promise<LexiconPermissionSet | null> => {
@@ -87,7 +91,10 @@ function createCachedPermissionSetResolver(
 				if (fresh)
 					await accountDO
 						.authStore()
-						.savePermissionSet(nsid, fresh as LexiconPermissionSet);
+						.savePermissionSet(
+							plcCacheKey(nsid, plcUrl),
+							fresh as LexiconPermissionSet,
+						);
 				return fresh;
 			} finally {
 				inflightRefresh.delete(nsid);
@@ -98,7 +105,9 @@ function createCachedPermissionSetResolver(
 	};
 	return {
 		async resolve(nsid) {
-			const cached = await accountDO.authStore().getPermissionSet(nsid);
+			const cached = await accountDO
+				.authStore()
+				.getPermissionSet(plcCacheKey(nsid, plcUrl));
 			if (cached && !cached.stale) return cached.set;
 			if (cached?.stale) {
 				waitUntil(
@@ -168,7 +177,10 @@ export function getProvider(env: PDSEnv): ATProtoOAuthProvider {
 			};
 		},
 		// DO-SQLite-cached permission-set resolver for `include:` scopes.
-		permissionSetResolver: createCachedPermissionSetResolver(accountDO),
+		permissionSetResolver: createCachedPermissionSetResolver(
+			accountDO,
+			plcDirectoryUrl(env),
+		),
 		// space: scopes parse and grant only when the spaces alpha is on.
 		spacesEnabled: env.SPACES_ENABLED === "true",
 	});

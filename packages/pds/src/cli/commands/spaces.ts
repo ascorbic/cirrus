@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { defineCommand } from "citty";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
-import { getVars } from "../utils/wrangler.js";
+import { getPlcUrl, getVars } from "../utils/wrangler.js";
 import { readDevVars } from "../utils/dotenv.js";
 import { getTargetUrl } from "../utils/cli-helpers.js";
 import {
@@ -25,6 +25,7 @@ interface SpacesContext {
 	baseUrl: string;
 	authToken: string;
 	did: string;
+	plcUrl: string;
 }
 
 function loadContext(isDev: boolean): SpacesContext {
@@ -47,7 +48,12 @@ function loadContext(isDev: boolean): SpacesContext {
 		);
 		process.exit(1);
 	}
-	return { baseUrl, authToken: config.AUTH_TOKEN, did: config.DID };
+	return {
+		baseUrl,
+		authToken: config.AUTH_TOKEN,
+		did: config.DID,
+		plcUrl: getPlcUrl(isDev),
+	};
 }
 
 async function xrpc<T>(
@@ -207,7 +213,7 @@ async function reportKem(
 	}
 	let published: string | undefined;
 	try {
-		const doc = await new DidResolver().resolve(ctx.did, {
+		const doc = await new DidResolver({ plcUrl: ctx.plcUrl }).resolve(ctx.did, {
 			forceRefresh: true,
 		});
 		const method = (
@@ -618,7 +624,7 @@ const kemCommand = defineCommand({
 		const ctx = loadContext(args.dev);
 		const spinner = p.spinner();
 		spinner.start("Fetching the current PLC operation...");
-		const log = await new PlcDirectoryClient().getAuditLog(did);
+		const log = await new PlcDirectoryClient(ctx.plcUrl).getAuditLog(did);
 		const current = log.filter((entry) => !entry.nullified).pop();
 		if (!current || current.operation.type !== "plc_operation") {
 			// A tombstoned DID, or one still on a legacy create operation.

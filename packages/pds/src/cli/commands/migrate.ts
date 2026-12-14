@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { defineCommand } from "citty";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
-import { getVars } from "../utils/wrangler.js";
+import { getPlcUrl, getVars } from "../utils/wrangler.js";
 import { readDevVars } from "../utils/dotenv.js";
 import { ClientResponseError } from "@atcute/client";
 import { PDSClient } from "../utils/pds-client.js";
@@ -126,7 +126,7 @@ export const migrateCommand = defineCommand({
 
 		spinner.start(`Looking up @${handle}...`);
 
-		const didResolver = new DidResolver();
+		const didResolver = new DidResolver({ plcUrl: getPlcUrl(isDev) });
 		const didDoc = await didResolver.resolve(did);
 
 		if (!didDoc) {
