@@ -16,6 +16,15 @@ export function plcDirectoryUrl(env: { PLC_URL?: string }): string {
 }
 
 /**
+ * Cache key for data resolved through a PLC directory, so that changing
+ * PLC_URL doesn't reuse entries from the previous one. Keys for
+ * plc.directory are left as they are, so existing entries stay valid.
+ */
+export function plcCacheKey(key: string, plcUrl: string): string {
+	return plcUrl === PLC_DIRECTORY ? key : `${key}@${plcUrl}`;
+}
+
+/**
  * Headers for submitting a PLC operation (POST /{did}). An update (any
  * operation with a `prev`) carries `If-Match: *`, which tells the directory
  * the DID already exists, so it is rate-limited per identifier rather than

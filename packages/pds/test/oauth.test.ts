@@ -1,6 +1,8 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { env, runInDurableObject, worker } from "./helpers";
 import type { AccountDurableObject } from "../src/account-do";
+import { createCachedPermissionSetResolver } from "../src/oauth";
+import { PLC_DIRECTORY } from "../src/plc";
 
 describe("OAuth 2.1 Endpoints", () => {
 	describe("Server Metadata", () => {
@@ -316,6 +318,41 @@ describe("OAuth 2.1 Endpoints", () => {
 					await instance.authStore()
 				).getPermissionSet("com.example.basic");
 				expect(cached).toBeNull();
+			});
+		});
+
+		it("caches permission sets separately for each PLC directory", async () => {
+			const stub = env.ACCOUNT.get(env.ACCOUNT.newUniqueId());
+			const nsid = "com.example.basic";
+			const privateSet = { ...fakeSet, title: "Private" };
+			const publicNetwork = { resolve: vi.fn(async () => fakeSet) };
+			const privateNetwork = { resolve: vi.fn(async () => privateSet) };
+			const fromPublic = createCachedPermissionSetResolver(
+				stub,
+				PLC_DIRECTORY,
+				publicNetwork,
+			);
+			const fromPrivate = createCachedPermissionSetResolver(
+				stub,
+				"https://plc.test",
+				privateNetwork,
+			);
+
+			expect((await fromPublic.resolve(nsid))?.title).toBe("Basic");
+			expect((await fromPrivate.resolve(nsid))?.title).toBe("Private");
+
+			// Both are now cached, so neither is fetched again
+			expect((await fromPublic.resolve(nsid))?.title).toBe("Basic");
+			expect((await fromPrivate.resolve(nsid))?.title).toBe("Private");
+			expect(publicNetwork.resolve).toHaveBeenCalledTimes(1);
+			expect(privateNetwork.resolve).toHaveBeenCalledTimes(1);
+
+			// Entries cached before PLC_URL existed are keyed by NSID alone
+			await runInDurableObject(stub, async (instance: AccountDurableObject) => {
+				const cached = await (
+					await instance.authStore()
+				).getPermissionSet(nsid);
+				expect(cached?.set.title).toBe("Basic");
 			});
 		});
 	});

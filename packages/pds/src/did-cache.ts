@@ -4,6 +4,7 @@
 
 import { defs, type DidDocument } from "@atcute/identity";
 import { waitUntil } from "cloudflare:workers";
+import { plcCacheKey } from "./plc";
 
 /**
  * Cache result from checking the DID cache.
@@ -41,13 +42,13 @@ const MAX_TTL = 24 * 60 * 60 * 1000; // 24 hours - must refresh
 export class WorkersDidCache implements DidCache {
 	private cache: Cache;
 
-	constructor() {
+	constructor(private plcUrl: string) {
 		this.cache = caches.default;
 	}
 
 	private getCacheKey(did: string): string {
 		// Use a stable URL format for cache keys
-		return `https://did-cache.internal/${encodeURIComponent(did)}`;
+		return `https://did-cache.internal/${encodeURIComponent(plcCacheKey(did, this.plcUrl))}`;
 	}
 
 	async cacheDid(

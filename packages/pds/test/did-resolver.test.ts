@@ -1,5 +1,7 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { DidResolver } from "../src/did-resolver";
+import { WorkersDidCache } from "../src/did-cache";
+import { PLC_DIRECTORY } from "../src/plc";
 import { parseProxyHeader } from "../src/xrpc-proxy";
 
 describe("DID Resolver", () => {
@@ -34,6 +36,27 @@ describe("DID Resolver", () => {
 			expect(
 				await resolvedFrom(new DidResolver({ plcUrl: "https://plc.test" })),
 			).toEqual(["https://plc.test"]);
+		});
+
+		it("caches documents separately for each directory", async () => {
+			const resolverFor = (plcUrl: string) =>
+				new DidResolver({ plcUrl, didCache: new WorkersDidCache(plcUrl) });
+			await new WorkersDidCache(PLC_DIRECTORY).clearEntry(did);
+			await new WorkersDidCache("https://plc.test").clearEntry(did);
+
+			expect(await resolvedFrom(resolverFor(PLC_DIRECTORY))).toEqual([
+				"https://plc.directory",
+			]);
+			expect(await resolvedFrom(resolverFor("https://plc.test"))).toEqual([
+				"https://plc.test",
+			]);
+
+			// Both are now cached, so neither is fetched again
+			expect(await resolvedFrom(resolverFor(PLC_DIRECTORY))).toEqual([]);
+			expect(await resolvedFrom(resolverFor("https://plc.test"))).toEqual([]);
+
+			await new WorkersDidCache(PLC_DIRECTORY).clearEntry(did);
+			await new WorkersDidCache("https://plc.test").clearEntry(did);
 		});
 	});
 

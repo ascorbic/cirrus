@@ -25,7 +25,7 @@ import {
 import { compare } from "bcryptjs";
 import type { PDSEnv } from "./types";
 import type { AccountDurableObject } from "./account-do";
-import { plcDirectoryUrl } from "./plc";
+import { plcCacheKey, plcDirectoryUrl } from "./plc";
 import { getHandle } from "./xrpc/identity";
 import {
 	getAuthenticationOptions,
@@ -75,11 +75,11 @@ function getNetworkPermissionSetResolver(
  */
 const inflightRefresh = new Map<string, Promise<LexiconPermissionSet | null>>();
 
-function createCachedPermissionSetResolver(
+export function createCachedPermissionSetResolver(
 	accountDO: DurableObjectStub<AccountDurableObject>,
 	plcUrl: string,
+	network = getNetworkPermissionSetResolver(plcUrl),
 ): PermissionSetResolver {
-	const network = getNetworkPermissionSetResolver(plcUrl);
 	const fetchAndStore = (
 		nsid: string,
 	): Promise<LexiconPermissionSet | null> => {
@@ -91,7 +91,10 @@ function createCachedPermissionSetResolver(
 				if (fresh)
 					await accountDO
 						.authStore()
-						.savePermissionSet(nsid, fresh as LexiconPermissionSet);
+						.savePermissionSet(
+							plcCacheKey(nsid, plcUrl),
+							fresh as LexiconPermissionSet,
+						);
 				return fresh;
 			} finally {
 				inflightRefresh.delete(nsid);
@@ -102,7 +105,9 @@ function createCachedPermissionSetResolver(
 	};
 	return {
 		async resolve(nsid) {
-			const cached = await accountDO.authStore().getPermissionSet(nsid);
+			const cached = await accountDO
+				.authStore()
+				.getPermissionSet(plcCacheKey(nsid, plcUrl));
 			if (cached && !cached.stale) return cached.set;
 			if (cached?.stale) {
 				waitUntil(

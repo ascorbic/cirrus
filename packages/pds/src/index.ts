@@ -68,10 +68,11 @@ if (!isHandle(env.HANDLE)) {
 	throw new Error(`Invalid handle format: ${env.HANDLE}`);
 }
 
+const plcUrl = plcDirectoryUrl(env);
 const didResolver = new DidResolver({
-	didCache: new WorkersDidCache(),
+	didCache: new WorkersDidCache(plcUrl),
 	timeout: 3000, // 3 second timeout for DID resolution
-	plcUrl: plcDirectoryUrl(env),
+	plcUrl,
 });
 
 // Lazy-loaded keypair for service auth
