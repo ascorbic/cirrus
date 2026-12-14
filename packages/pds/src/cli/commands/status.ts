@@ -3,7 +3,8 @@
  */
 import { defineCommand } from "citty";
 import pc from "picocolors";
-import { getVars } from "../utils/wrangler.js";
+import { getPlcUrl, getVars } from "../utils/wrangler.js";
+import { PlcDirectoryClient } from "../utils/plc-client.js";
 import { readDevVars } from "../utils/dotenv.js";
 import { PDSClient } from "../utils/pds-client.js";
 import { getTargetUrl } from "../utils/cli-helpers.js";
@@ -164,13 +165,23 @@ export const statusCommand = defineCommand({
 
 		// Check DID resolution
 		if (did) {
-			const didCheck = await checkDidResolution(client, did, pdsHostname!);
+			const plcUrl = getPlcUrl(isDev);
+			const didCheck = await checkDidResolution(
+				client,
+				did,
+				pdsHostname!,
+				plcUrl,
+			);
 			if (didCheck.ok) {
 				console.log(
 					`  ${CHECK} DID resolves to this PDS (via ${didCheck.resolveMethod})`,
 				);
 				if (did.startsWith("did:plc:")) {
-					const keys = await checkPlcRotationKeys(client, did);
+					const keys = await checkPlcRotationKeys(
+						client,
+						did,
+						new PlcDirectoryClient(plcUrl),
+					);
 					if (!keys) {
 						console.log(`  ${WARN} Could not check rotation keys`);
 						hasWarnings = true;
@@ -203,7 +214,9 @@ export const statusCommand = defineCommand({
 				console.log(`  ${WARN} Could not resolve DID`);
 				if (did.startsWith("did:plc:")) {
 					console.log(
-						pc.dim("      Check plc.directory or update DID document"),
+						pc.dim(
+							`      Check ${didCheck.resolveMethod} or update DID document`,
+						),
 					);
 				} else if (did.startsWith("did:web:")) {
 					console.log(

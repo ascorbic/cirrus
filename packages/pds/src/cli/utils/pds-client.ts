@@ -532,11 +532,14 @@ export class PDSClient {
 	/**
 	 * Resolve DID to get service endpoints (supports did:plc and did:web)
 	 */
-	async resolveDid(did: string): Promise<{ pdsEndpoint: string | null }> {
+	async resolveDid(
+		did: string,
+		plcUrl: string,
+	): Promise<{ pdsEndpoint: string | null }> {
 		try {
 			let doc: { service?: Array<{ type: string; serviceEndpoint: string }> };
 			if (did.startsWith("did:plc:")) {
-				const res = await fetch(`https://plc.directory/${did}`);
+				const res = await fetch(`${plcUrl}/${did}`);
 				if (!res.ok) return { pdsEndpoint: null };
 				doc = (await res.json()) as typeof doc;
 			} else if (did.startsWith("did:web:")) {

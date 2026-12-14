@@ -13,7 +13,7 @@
 import { defineCommand } from "citty";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
-import { getVars } from "../utils/wrangler.js";
+import { getPlcUrl, getVars } from "../utils/wrangler.js";
 import { readDevVars } from "../utils/dotenv.js";
 import { PDSClient } from "../utils/pds-client.js";
 import { SourcePdsPlcClient, PlcDirectoryClient } from "../utils/plc-client.js";
@@ -125,7 +125,8 @@ export const identityCommand = defineCommand({
 		// Resolve current DID document to find source PDS
 		spinner.start("Resolving your DID...");
 
-		const didResolver = new DidResolver();
+		const plcUrl = getPlcUrl(isDev);
+		const didResolver = new DidResolver({ plcUrl });
 		const didDoc = await didResolver.resolve(did);
 
 		if (!didDoc) {
@@ -183,7 +184,7 @@ export const identityCommand = defineCommand({
 		}
 		spinner.stop(`Signing key: ${pdsKey}`);
 
-		const plcClient = new PlcDirectoryClient();
+		const plcClient = new PlcDirectoryClient(plcUrl);
 		spinner.start("Reading your PLC record...");
 		const current = await plcClient.getLatestOperation(did).catch(() => null);
 		if (!current || current.operation.type !== "plc_operation") {
@@ -449,7 +450,7 @@ export const identityCommand = defineCommand({
 		spinner.start("Verifying update...");
 		await new Promise((resolve) => setTimeout(resolve, 1000)); // Brief delay for propagation
 
-		const verifyResolver = new DidResolver();
+		const verifyResolver = new DidResolver({ plcUrl });
 		const newDidDoc = await verifyResolver.resolve(did);
 		const newPdsEndpoint = newDidDoc ? getPdsEndpoint(newDidDoc) : null;
 		const keyMismatch = await checkRotationKeys(
@@ -465,7 +466,7 @@ export const identityCommand = defineCommand({
 			p.log.warn("It may take a moment for the update to propagate.");
 			if (keyMismatch) {
 				p.log.warn(
-					`plc.directory lists these rotation keys: ${keyMismatch.join(", ") || "none"}`,
+					`The PLC directory lists these rotation keys: ${keyMismatch.join(", ") || "none"}`,
 				);
 				p.log.info(
 					`Check them with: ${formatCommand(pm, "pds", "rotation-keys")}`,

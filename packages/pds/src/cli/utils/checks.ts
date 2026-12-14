@@ -4,7 +4,7 @@
 import { PDSClient, type MigrationStatus } from "./pds-client.js";
 import { resolveHandleToDid } from "./handle-resolver.js";
 import { DidResolver } from "../../did-resolver.js";
-import { PlcDirectoryClient } from "./plc-client.js";
+import type { PlcDirectoryClient } from "./plc-client.js";
 
 export interface CheckResult {
 	ok: boolean;
@@ -76,8 +76,9 @@ export async function checkHandleResolutionDetailed(
 export async function checkDidDocument(
 	did: string,
 	expectedPdsUrl: string,
+	plcUrl: string,
 ): Promise<CheckResult> {
-	const didResolver = new DidResolver();
+	const didResolver = new DidResolver({ plcUrl });
 	const didDoc = await didResolver.resolve(did);
 	const expectedEndpoint = expectedPdsUrl.replace(/\/$/, "");
 
@@ -130,7 +131,7 @@ export async function checkDidDocument(
 export async function checkPlcRotationKeys(
 	client: PDSClient,
 	did: string,
-	plcClient = new PlcDirectoryClient(),
+	plcClient: PlcDirectoryClient,
 ): Promise<{ pdsCanSign: boolean; otherKeys: number } | null> {
 	try {
 		const [credentials, latest] = await Promise.all([
@@ -158,14 +159,15 @@ export async function checkDidResolution(
 	client: PDSClient,
 	did: string,
 	expectedPdsHostname: string,
+	plcUrl: string,
 ): Promise<{
 	ok: boolean;
 	pdsEndpoint: string | null;
 	resolveMethod: string;
 }> {
-	const resolved = await client.resolveDid(did);
+	const resolved = await client.resolveDid(did, plcUrl);
 	const resolveMethod = did.startsWith("did:plc:")
-		? "plc.directory"
+		? plcUrl.replace(/^https?:\/\//, "")
 		: did.startsWith("did:web:")
 			? "/.well-known/did.json"
 			: "unknown";

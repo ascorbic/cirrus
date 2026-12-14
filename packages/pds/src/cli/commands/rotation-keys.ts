@@ -11,7 +11,7 @@
 import { defineCommand } from "citty";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
-import { getVars } from "../utils/wrangler.js";
+import { getPlcUrl, getVars } from "../utils/wrangler.js";
 import { readDevVars } from "../utils/dotenv.js";
 import { PDSClient } from "../utils/pds-client.js";
 import { SourcePdsPlcClient, PlcDirectoryClient } from "../utils/plc-client.js";
@@ -123,7 +123,7 @@ export const rotationKeysCommand = defineCommand({
 		}
 		spinner.stop(`${targetDomain} signs with ${pdsKey}`);
 
-		const plcClient = new PlcDirectoryClient();
+		const plcClient = new PlcDirectoryClient(getPlcUrl(isDev));
 		spinner.start("Reading your PLC record...");
 		const log = await plcClient.getAuditLog(did).catch(() => null);
 		const current = log?.filter((entry) => !entry.nullified).pop();
@@ -374,7 +374,7 @@ export const rotationKeysCommand = defineCommand({
 		).catch(() => undefined);
 		if (mismatch) {
 			p.log.warn(
-				`plc.directory lists these rotation keys: ${mismatch.join(", ") || "none"}`,
+				`The PLC directory lists these rotation keys: ${mismatch.join(", ") || "none"}`,
 			);
 		} else if (mismatch === null) {
 			p.log.success(`${targetDomain} can now update your identity.`);

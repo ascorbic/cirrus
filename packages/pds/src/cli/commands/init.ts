@@ -5,6 +5,7 @@ import { defineCommand } from "citty";
 import * as p from "@clack/prompts";
 import {
 	setVars,
+	getPlcUrl,
 	getVars,
 	getWorkerName,
 	setWorkerName,
@@ -307,7 +308,9 @@ export const initCommand = defineCommand({
 				} else {
 					// Try to get hosted domains from source PDS
 					try {
-						const didResolver = new DidResolver();
+						const didResolver = new DidResolver({
+							plcUrl: getPlcUrl(!isProduction),
+						});
 						const didDoc = await didResolver.resolve(resolvedDid);
 						const pdsService = didDoc?.service?.find(
 							(s) =>

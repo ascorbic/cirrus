@@ -6,6 +6,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 // Wrangler exports these experimental APIs for config manipulation
 import { experimental_patchConfig, experimental_readRawConfig } from "wrangler";
+import { plcDirectoryUrl } from "../../plc.js";
+import { readDevVars } from "./dotenv.js";
 
 export type VarName =
 	| "PDS_HOSTNAME"
@@ -138,6 +140,17 @@ export function setVars(vars: Partial<Record<VarName, string>>): void {
 export function getVars(): Record<string, string> {
 	const { rawConfig } = experimental_readRawConfig({});
 	return (rawConfig.vars as Record<string, string>) || {};
+}
+
+/**
+ * Get the PLC directory used by the PDS a command targets. `.dev.vars` only
+ * applies to the local dev server, where it overrides the wrangler config.
+ * A deployed PDS never sees it, so it must not redirect production commands.
+ */
+export function getPlcUrl(isDev: boolean): string {
+	return plcDirectoryUrl(
+		isDev ? { ...getVars(), ...readDevVars() } : getVars(),
+	);
 }
 
 /**

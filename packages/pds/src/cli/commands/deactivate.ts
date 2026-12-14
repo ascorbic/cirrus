@@ -4,7 +4,7 @@
 import { defineCommand } from "citty";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
-import { getVars } from "../utils/wrangler.js";
+import { getPlcUrl, getVars } from "../utils/wrangler.js";
 import { readDevVars } from "../utils/dotenv.js";
 import { PDSClient } from "../utils/pds-client.js";
 import {
@@ -38,6 +38,7 @@ async function runIdentityChecks(
 	handle: string,
 	did: string,
 	pdsUrl: string,
+	plcUrl: string,
 ): Promise<IdentityCheck[]> {
 	const checks: IdentityCheck[] = [];
 
@@ -48,7 +49,7 @@ async function runIdentityChecks(
 
 	// Check 2: DID document
 	p.log.step("Checking DID document...");
-	const didResult = await checkDidDocument(did, pdsUrl);
+	const didResult = await checkDidDocument(did, pdsUrl, plcUrl);
 	checks.push({ name: "DID document", ...didResult });
 
 	return checks;
@@ -151,7 +152,12 @@ export const deactivateCommand = defineCommand({
 		// Run identity checks to inform the user of current state
 		p.log.info("");
 		p.log.info(pc.bold("Current identity status:"));
-		const checks = await runIdentityChecks(handle, did, targetUrl);
+		const checks = await runIdentityChecks(
+			handle,
+			did,
+			targetUrl,
+			getPlcUrl(isDev),
+		);
 
 		// Display results
 		for (const check of checks) {

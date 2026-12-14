@@ -51,11 +51,13 @@ Cloudflare location hint for the Durable Object. Values: `auto`, `eu`, `wnam`, `
 
 ### `PLC_URL` (optional, default `https://plc.directory`)
 
-The PLC directory the Worker uses to resolve `did:plc` DIDs and to read and submit the account's PLC operations. Give the origin only, without a path. Example:
+The PLC directory used to resolve `did:plc` DIDs and to read and submit the account's PLC operations. Give the origin only, without a path. Example:
 
 - `http://localhost:2582`
 
-Only for running against a private PLC directory, such as in a test stack. Leave it unset otherwise: an account on the public network needs the public directory. The `pds` CLI does not read it and always uses `https://plc.directory`, so `pds identity`, `pds rotation-keys` and `pds spaces kem --publish` do not work for an account that exists only in a private directory.
+Only for running against a private PLC directory, such as in a test stack. Leave it unset otherwise: an account on the public network needs the public directory. DID documents are cached for up to 24 hours, so after changing it on a running PDS, documents from the previous directory can still be served until they expire.
+
+The `pds` CLI uses the same directory, read from `wrangler.jsonc`. With `--dev`, a `PLC_URL` in `.dev.vars` takes precedence, as it does for the local dev server.
 
 ## Secrets
 
