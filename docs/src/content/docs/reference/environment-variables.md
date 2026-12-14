@@ -55,7 +55,9 @@ The PLC directory used to resolve `did:plc` DIDs and to read and submit the acco
 
 - `http://localhost:2582`
 
-Only for running against a private PLC directory, such as in a test stack. Leave it unset otherwise: an account on the public network needs the public directory. DID documents are cached for up to 24 hours, so after changing it on a running PDS, documents from the previous directory can still be served until they expire.
+Only for running against a private PLC directory, such as in a test stack. Leave it unset otherwise: an account on the public network needs the public directory.
+
+Set it before the PDS is first used. If you change it on a running PDS, cached data from the previous directory can still be used until it expires: up to 24 hours for DID documents, and up to 90 days for OAuth permission sets (`include:` scopes).
 
 The `pds` CLI uses the same directory, read from `wrangler.jsonc`. With `--dev`, a `PLC_URL` in `.dev.vars` takes precedence, as it does for the local dev server.
 
