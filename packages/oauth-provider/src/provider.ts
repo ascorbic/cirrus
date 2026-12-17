@@ -14,6 +14,7 @@ import { verifyPkceChallenge } from "./pkce.js";
 import { verifyDpopProof, DpopError, generateDpopNonce } from "./dpop.js";
 import { PARHandler } from "./par.js";
 import { ClientResolver } from "./client-resolver.js";
+import { isRegisteredRedirectUri } from "./redirect-uri.js";
 import {
 	generateAuthCode,
 	generateTokens,
@@ -450,7 +451,7 @@ export class ATProtoOAuthProvider {
 		}
 
 		// Validate redirect_uri
-		if (!client.redirectUris.includes(params.redirect_uri!)) {
+		if (!isRegisteredRedirectUri(client.redirectUris, params.redirect_uri!)) {
 			return await this.renderError(
 				"invalid_request",
 				"Invalid redirect_uri for this client",
@@ -1260,7 +1261,9 @@ export class ATProtoOAuthProvider {
 			});
 		}
 
-		if (!client.redirectUris.includes(oauthParams.redirect_uri!)) {
+		if (
+			!isRegisteredRedirectUri(client.redirectUris, oauthParams.redirect_uri!)
+		) {
 			return new Response(
 				JSON.stringify({ error: "Invalid redirect_uri for this client" }),
 				{
