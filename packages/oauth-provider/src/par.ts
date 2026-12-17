@@ -9,6 +9,7 @@ import type { PermissionSetResolver } from "./permission-sets.js";
 import type { OAuthStorage, PARData } from "./storage.js";
 import { randomString } from "./encoding.js";
 import { parseRequestBody } from "./provider.js";
+import { isRegisteredRedirectUri } from "./redirect-uri.js";
 import {
 	ATPROTO_SCOPE,
 	ScopeParseError,
@@ -178,7 +179,7 @@ export class PARHandler {
 				400,
 			);
 		}
-		if (!client.redirectUris.includes(params.redirect_uri!)) {
+		if (!isRegisteredRedirectUri(client.redirectUris, params.redirect_uri!)) {
 			return this.errorResponse(
 				"invalid_request",
 				"redirect_uri is not registered for this client",
