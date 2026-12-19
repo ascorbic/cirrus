@@ -18,8 +18,9 @@ const jose5Browser = join(
 
 // @atcute/uint8array has no workerd condition, so the `node` condition below
 // picks its Node build, whose encodeUtf8Into calls Buffer#utf8Write without a
-// length. workerd's nodejs_compat Buffer then writes past the end of the
-// buffer, which fails every @atcute/cbor encode of a long or non-ASCII string.
+// length. workerd's nodejs_compat Buffer then takes the whole buffer as the
+// length, not what is left after the offset, and throws a RangeError, which
+// fails every @atcute/cbor encode of a long or non-ASCII string.
 // Production builds resolve the default (TextEncoder) build; use it here too.
 const cborRequire = createRequire(
 	createRequire(import.meta.url).resolve("@atcute/cbor"),
