@@ -25,7 +25,7 @@
 		"@atproto/lex-data": "^0.1.11",
 		"@atproto/lex-json": "^0.1.11",
 		"@atproto/space": "^0.1.0",
-		"hono": "^4.11.3",
+		"hono": "^4.13.27",
 		"jose": "^5.2.0"
 	},
 	"devDependencies": {
