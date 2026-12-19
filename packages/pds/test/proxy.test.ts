@@ -270,6 +270,60 @@ describe("XRPC Service Proxying", () => {
 			const data = await response.json();
 			expect(data).toEqual({ success: true });
 		});
+
+		// A did:web document may be served under any of the three media types
+		// the resolver asks for. api.tangled.org serves its document as
+		// `application/did+json`, which @atcute/identity-resolver refused before
+		// 2.0.3, so proxying to it failed with "DID not found".
+		it.each([
+			["application/did+json", "did-json.example.com"],
+			["application/did+ld+json", "did-ld-json.example.com"],
+		])(
+			"should resolve a DID document served as %s",
+			async (contentType, host) => {
+				vi.stubGlobal(
+					"fetch",
+					vi.fn((url: string | URL, init?: RequestInit) => {
+						const urlStr = url.toString();
+						if (urlStr === `https://${host}/.well-known/did.json`) {
+							return Promise.resolve(
+								new Response(
+									JSON.stringify({
+										"@context": ["https://www.w3.org/ns/did/v1"],
+										id: `did:web:${host}`,
+										service: [
+											{
+												id: "#indexer",
+												type: "ExampleIndexer",
+												serviceEndpoint: `https://${host}`,
+											},
+										],
+									}),
+									{ status: 200, headers: { "Content-Type": contentType } },
+								),
+							);
+						}
+						if (urlStr.startsWith(`https://${host}/xrpc/`)) {
+							return Promise.resolve(Response.json({ success: true }));
+						}
+						return originalFetch(url, init);
+					}),
+				);
+
+				const response = await worker.fetch(
+					new Request("http://pds.test/xrpc/com.example.indexer.getThing", {
+						headers: {
+							"atproto-proxy": `did:web:${host}#indexer`,
+							Authorization: `Bearer ${authToken}`,
+						},
+					}),
+					env,
+				);
+
+				expect(response.status).toBe(200);
+				expect(await response.json()).toEqual({ success: true });
+			},
+		);
 	});
 
 	describe("getFeed service auth", () => {

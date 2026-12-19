@@ -4,7 +4,7 @@
 "@getcirrus/spaces": patch
 ---
 
-Upgrade the `@atcute` protocol libraries to their current major versions (`@atcute/lexicons` 3, `@atcute/atproto` and `@atcute/bluesky` 5, `@atcute/client` 6, `@atcute/crypto`, `@atcute/identity` and `@atcute/identity-resolver` 3, `@atcute/lexicon-resolver` and `@atcute/repo` 2). No action is needed; stored records, commits and the firehose are unchanged. A project that also depends on `@atcute` packages directly installs a single copy of each when it uses these majors.
+Upgrade the `@atcute` protocol libraries to their current major versions (`@atcute/lexicons` 3, `@atcute/atproto` and `@atcute/bluesky` 5, `@atcute/client` 6, `@atcute/crypto`, `@atcute/identity`, `@atcute/identity-resolver` and `@atcute/repo` 3, `@atcute/lexicon-resolver` 2). No action is needed; stored records, commits and the firehose are unchanged. A project that also depends on `@atcute` packages directly installs a single copy of each when it uses these majors.
 
 Record validation now follows the current atproto and Bluesky lexicons, so a few writes are judged differently:
 
@@ -13,6 +13,8 @@ Record validation now follows the current atproto and Bluesky lexicons, so a few
 - A record that names `constructor`, `toString` or `__proto__` as a union member's `$type` is now accepted as an unknown type, as other unknown types are, instead of failing with a 500 error.
 - Datetimes with years 0001 to 0009 are accepted. A blob whose `ref` has keys besides `$link`, and the 8-character empty-digest CID, are refused.
 - Fields in the AT-URI format (the subject of a like or repost, a reply's root and parent, a quoted record, a list item's list, a pinned post, and the like) also accept `at:space/` URIs, as the reference PDS does. Malformed `at:space/` URIs are refused.
+
+A `did:web` document served as `application/did+json` now resolves. It was refused before, so a request proxied to a service that serves its document that way, such as `did:web:api.tangled.org`, failed with `DID not found`.
 
 DID documents that carry fields beyond the core set are now served from the DID cache instead of being resolved again on every request.
 

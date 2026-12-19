@@ -36,8 +36,8 @@ importers:
         specifier: ^5.0.0
         version: 5.0.0(@atcute/lexicons@3.0.0)
       '@atcute/car':
-        specifier: ^6.0.2
-        version: 6.1.1(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)
+        specifier: ^6.2.0
+        version: 6.2.0(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)
       '@atcute/cbor':
         specifier: ^2.3.3
         version: 2.3.8(@atcute/cid@2.5.0)
@@ -48,20 +48,20 @@ importers:
         specifier: ^6.0.0
         version: 6.0.0(@atcute/lexicons@3.0.0)(typescript@6.0.3)
       '@atcute/crypto':
-        specifier: ^3.0.0
-        version: 3.0.0
+        specifier: ^3.1.0
+        version: 3.1.0
       '@atcute/identity':
-        specifier: ^3.0.0
-        version: 3.0.0(@atcute/lexicons@3.0.0)(typescript@6.0.3)
+        specifier: ^3.0.1
+        version: 3.0.1(@atcute/lexicons@3.0.0)(typescript@6.0.3)
       '@atcute/identity-resolver':
-        specifier: ^3.0.0
-        version: 3.0.0(@atcute/identity@3.0.0(@atcute/lexicons@3.0.0)(typescript@6.0.3))(@atcute/lexicons@3.0.0)(typescript@6.0.3)
+        specifier: ^3.0.1
+        version: 3.0.1(@atcute/identity@3.0.1(@atcute/lexicons@3.0.0)(typescript@6.0.3))(@atcute/lexicons@3.0.0)(typescript@6.0.3)
       '@atcute/lexicons':
         specifier: ^3.0.0
         version: 3.0.0
       '@atcute/oauth-browser-client':
-        specifier: ^6.0.0
-        version: 6.0.0(@atcute/identity-resolver@3.0.0(@atcute/identity@3.0.0(@atcute/lexicons@3.0.0)(typescript@6.0.3))(@atcute/lexicons@3.0.0)(typescript@6.0.3))(@atcute/lexicons@3.0.0)(typescript@6.0.3)
+        specifier: ^6.0.1
+        version: 6.0.1(@atcute/identity-resolver@3.0.1(@atcute/identity@3.0.1(@atcute/lexicons@3.0.0)(typescript@6.0.3))(@atcute/lexicons@3.0.0)(typescript@6.0.3))(@atcute/lexicons@3.0.0)(typescript@6.0.3)
       '@getcirrus/space-conformance':
         specifier: workspace:*
         version: link:../../packages/space-conformance
@@ -156,23 +156,23 @@ importers:
   packages/oauth-provider:
     dependencies:
       '@atcute/crypto':
-        specifier: ^3.0.0
-        version: 3.0.0
+        specifier: ^3.1.0
+        version: 3.1.0
       '@atcute/identity':
-        specifier: ^3.0.0
-        version: 3.0.0(@atcute/lexicons@3.0.0)(typescript@5.9.3)
+        specifier: ^3.0.1
+        version: 3.0.1(@atcute/lexicons@3.0.0)(typescript@5.9.3)
       '@atcute/identity-resolver':
-        specifier: ^3.0.0
-        version: 3.0.0(@atcute/identity@3.0.0(@atcute/lexicons@3.0.0)(typescript@5.9.3))(@atcute/lexicons@3.0.0)(typescript@5.9.3)
+        specifier: ^3.0.1
+        version: 3.0.1(@atcute/identity@3.0.1(@atcute/lexicons@3.0.0)(typescript@5.9.3))(@atcute/lexicons@3.0.0)(typescript@5.9.3)
       '@atcute/lexicon-resolver':
-        specifier: ^2.0.0
-        version: 2.0.0(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/identity-resolver@3.0.0(@atcute/identity@3.0.0(@atcute/lexicons@3.0.0)(typescript@5.9.3))(@atcute/lexicons@3.0.0)(typescript@5.9.3))(@atcute/identity@3.0.0(@atcute/lexicons@3.0.0)(typescript@5.9.3))(@atcute/lexicon-doc@4.0.0(@atcute/lexicons@3.0.0)(typescript@5.9.3))(@atcute/lexicons@3.0.0)(typescript@5.9.3)
+        specifier: ^2.0.1
+        version: 2.0.1(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/identity-resolver@3.0.1(@atcute/identity@3.0.1(@atcute/lexicons@3.0.0)(typescript@5.9.3))(@atcute/lexicons@3.0.0)(typescript@5.9.3))(@atcute/identity@3.0.1(@atcute/lexicons@3.0.0)(typescript@5.9.3))(@atcute/lexicon-doc@4.0.0(@atcute/lexicons@3.0.0)(typescript@5.9.3))(@atcute/lexicons@3.0.0)(typescript@5.9.3)
       '@atcute/lexicons':
         specifier: ^3.0.0
         version: 3.0.0
       '@atcute/repo':
-        specifier: ^2.0.0
-        version: 2.0.0(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/lexicons@3.0.0)
+        specifier: ^3.0.0
+        version: 3.0.0(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/crypto@3.1.0)
       '@atproto/oauth-scopes':
         specifier: ^0.6.0
         version: 0.6.0
@@ -217,8 +217,8 @@ importers:
         specifier: ^5.0.0
         version: 5.0.0(@atcute/lexicons@3.0.0)
       '@atcute/bluesky':
-        specifier: ^5.0.0
-        version: 5.0.0(@atcute/lexicons@3.0.0)
+        specifier: ^5.0.2
+        version: 5.0.2(@atcute/lexicons@3.0.0)
       '@atcute/cbor':
         specifier: ^2.2.8
         version: 2.3.8(@atcute/cid@2.5.0)
@@ -229,11 +229,11 @@ importers:
         specifier: ^6.0.0
         version: 6.0.0(@atcute/lexicons@3.0.0)(typescript@5.9.3)
       '@atcute/identity':
-        specifier: ^3.0.0
-        version: 3.0.0(@atcute/lexicons@3.0.0)(typescript@5.9.3)
+        specifier: ^3.0.1
+        version: 3.0.1(@atcute/lexicons@3.0.0)(typescript@5.9.3)
       '@atcute/identity-resolver':
-        specifier: ^3.0.0
-        version: 3.0.0(@atcute/identity@3.0.0(@atcute/lexicons@3.0.0)(typescript@5.9.3))(@atcute/lexicons@3.0.0)(typescript@5.9.3)
+        specifier: ^3.0.1
+        version: 3.0.1(@atcute/identity@3.0.1(@atcute/lexicons@3.0.0)(typescript@5.9.3))(@atcute/lexicons@3.0.0)(typescript@5.9.3)
       '@atcute/lexicons':
         specifier: ^3.0.0
         version: 3.0.0
@@ -546,13 +546,13 @@ packages:
     peerDependencies:
       '@atcute/lexicons': ^3.0.0
 
-  '@atcute/bluesky@5.0.0':
-    resolution: {integrity: sha512-dfcwmJEv+8kxHgIVZ8NhLh0ZGqBFt6ACUpAKiQuC4dRACyu0gT/6BDLbP2LHkKcBwLmkzZDa/WtXAK5+1kLaDw==}
+  '@atcute/bluesky@5.0.2':
+    resolution: {integrity: sha512-5cm3Q7QEeVpFS3tzs+L5iIPEXlyYmqafteFfgyh2jidM4P6kcItYOifee+rpDskY8aRTPYDW2W0wJrkzzfWecg==}
     peerDependencies:
       '@atcute/lexicons': ^3.0.0
 
-  '@atcute/car@6.1.1':
-    resolution: {integrity: sha512-M1r0L7tOiUgnUVz23BJIvd3G0I/alK7Ur/ORF4ZHynEG9bMwadGvcSArzYlPWkLYA+17AjCQS/bO2PNzJ2yY1A==}
+  '@atcute/car@6.2.0':
+    resolution: {integrity: sha512-l/O15TVPhbj/WMvV4iAaf7H+pwcqr9oGgrHx/Dm1y7m58dDPIHSyscqpuumA+J5z+PEdUWRYdTqKkUXzYm+Lew==}
     peerDependencies:
       '@atcute/cbor': ^2.0.0
       '@atcute/cid': ^2.0.0
@@ -570,17 +570,17 @@ packages:
     peerDependencies:
       '@atcute/lexicons': ^3.0.0
 
-  '@atcute/crypto@3.0.0':
-    resolution: {integrity: sha512-+IwNWQsnyxOXQZZ6KiY9W3JaGF9OaO8HxUbzSt7sadzQlQZudLL9SLpTNGzfOWpFeJPKgtgHyHYfF9CSgF0UOQ==}
+  '@atcute/crypto@3.1.0':
+    resolution: {integrity: sha512-PxSn4sK884199K61wYwrTls3w1Z6NC4LswO4QYbGsqIF+eOfUzJCB56HhRwQf8ZPVJveJcnjFwFz3msW/VSNMA==}
 
-  '@atcute/identity-resolver@3.0.0':
-    resolution: {integrity: sha512-VwgR9jM4zdyHw6vM40AuK6ibEZ/DYrSo3JdO3/APzT3YAIkKsIs7ObUimv11sOcwYsq91gbWA2tgCdXqy9NXjg==}
+  '@atcute/identity-resolver@3.0.1':
+    resolution: {integrity: sha512-9omWCVxeG4Ur6DVn7NxFSZ/Zjl3xzPeG6E/AoCovTuKv09lSVdWX+ClADmGDfjV1iq/GTUXRvkRXI0CmMbp+iQ==}
     peerDependencies:
       '@atcute/identity': ^3.0.0
       '@atcute/lexicons': ^3.0.0
 
-  '@atcute/identity@3.0.0':
-    resolution: {integrity: sha512-WXWtjQxfPh3q3SMqKAvAPw5+fQjSjOB0VmuebPB+WC17YZ0oym1H+gFjpT2RS4xgEnPkKQwkylRdwxNaJuVEeQ==}
+  '@atcute/identity@3.0.1':
+    resolution: {integrity: sha512-N2JYSRRFs0jbou92B00QuUPmYBT0S4zBWVuJvXzBuGw429wsNSuTfJtfEthE/9cjjecJYnswrSNRBORvzrTlgA==}
     peerDependencies:
       '@atcute/lexicons': ^3.0.0
 
@@ -589,8 +589,8 @@ packages:
     peerDependencies:
       '@atcute/lexicons': ^3.0.0
 
-  '@atcute/lexicon-resolver@2.0.0':
-    resolution: {integrity: sha512-1OPP0v+976Y8fNQ/EDaGTei0wa028DF/O+nGq/T7JNS9yhWJhaB16F3y7RxsfHiMtu1+8KhJqu53eED6amDYBA==}
+  '@atcute/lexicon-resolver@2.0.1':
+    resolution: {integrity: sha512-BtJ41izWvTB/ee8fsI8fyEqA/OFM2oq5n6kcdYG0Y3FVUHnoS+tVVTRBkgkKbkQqNrooX3Ji8VMJ3AmgLG8bhg==}
     peerDependencies:
       '@atcute/identity': ^3.0.0
       '@atcute/identity-resolver': ^3.0.0
@@ -600,23 +600,17 @@ packages:
   '@atcute/lexicons@3.0.0':
     resolution: {integrity: sha512-WhxLz99CiUcVJ+g8ZuJdn1V9Ji7pJE2PKMnP/bUbAjw9huwLcG8B44FRNj+dlY0LhN7J0H0fusUIYq7pX+iX1g==}
 
-  '@atcute/mst@1.1.1':
-    resolution: {integrity: sha512-QWoW69Pg5RWrc0B98Cp5K4UjeXI+2vzBrWmoBUW4nSR51LsamOnG9HsWovcOoCRhnj1ZYAMlnAc5Eh8+gJFoSA==}
-    peerDependencies:
-      '@atcute/cbor': ^2.0.0
-      '@atcute/cid': ^2.5.0
-
   '@atcute/multibase@1.2.5':
     resolution: {integrity: sha512-cReTONgYpQo/VHD3ZmzPNoyBKJgSk1J4h//cvvdVVJBMar+SjlQ/sUXeTjQfuyfmDKv+TLKhmutLcvbMcQ9Rvw==}
 
-  '@atcute/oauth-browser-client@6.0.0':
-    resolution: {integrity: sha512-h5YDtLR9k8dPZYR+rwFpVZJwo2xqXA4i3iG8y4O5gp0kZDzfp2toUWllDnzKzoTygwmME7yNWgiIf4W3CdAGmw==}
+  '@atcute/oauth-browser-client@6.0.1':
+    resolution: {integrity: sha512-DwBZeRz3bYiiyt+p4OiT0gb+9bYwus0jBpUiAVSs5Vp/YQk3nke7kIWPSvBxRYPMn2dRQeZ9VMd53e2msY49zQ==}
     peerDependencies:
       '@atcute/identity-resolver': ^3.0.0
       '@atcute/lexicons': ^3.0.0
 
-  '@atcute/oauth-crypto@1.0.1':
-    resolution: {integrity: sha512-ghC8ceFx0r6pi5X3dNoET1K6PNg8afeAOZLD4PKLhrpVYdRtRrgY4uqAe3ojtSIjoS6GXmVm063CoJ2xtg/MoQ==}
+  '@atcute/oauth-crypto@1.0.2':
+    resolution: {integrity: sha512-y1pxkgDO4C/w+mhv/Ym742r/B0GPsUC/tCm9S8uYtacLe85qENJUfV165DW2FYj5gD/1Cyo9/s753XSOAkvihg==}
 
   '@atcute/oauth-keyset@0.1.3':
     resolution: {integrity: sha512-VSNUb2TLUTyntgzfn58kwNL4kp4TD+M868tyyrFWlCaDVy0pDnVFfUXa1z1W+DBWLL9ICy2qTdPitRokAZKivw==}
@@ -624,12 +618,12 @@ packages:
   '@atcute/oauth-types@1.1.0':
     resolution: {integrity: sha512-MTBbeWvuIiV0wPPR6XgNaPSXCCQiptCA1iIsnYL8EaTPLZpMrphbclvL0m7WmTwRI+tGMai/x5v2Y7WW2q5WtA==}
 
-  '@atcute/repo@2.0.0':
-    resolution: {integrity: sha512-C7DZFTLdQRObjANY7JP5vdqBB8sfgceyJ/LQ8CNZfaWYIP5pKBUZQgHgMk060STR9r9fzZC8TqFc8Ko+UZ2V1g==}
+  '@atcute/repo@3.0.0':
+    resolution: {integrity: sha512-067hPygfg2kWR58if6YG+THa2GqrV/a8oyC3g/hZWMmPWzLHo3K5YgvvsU4nR/wUCo9wQU8fNSht2W6dsTcObQ==}
     peerDependencies:
       '@atcute/cbor': ^2.0.0
       '@atcute/cid': ^2.5.0
-      '@atcute/lexicons': ^3.0.0
+      '@atcute/crypto': ^3.0.0
 
   '@atcute/tid@1.1.4':
     resolution: {integrity: sha512-RVjGAxu+WgcQjs7AkicZKOqLOncnuXh7a0xUHTfXTYZjXSszB7jBLgrcLWjpU0mBTko9dT+GajsXAcBGYmzYKQ==}
@@ -646,8 +640,8 @@ packages:
   '@atcute/util-text@1.3.4':
     resolution: {integrity: sha512-u2UAM7iSM09sQaSG9jtxWFSPgB8boVj50/BoyMvYnhVgGBu+nXIuAcdDUQCsZA44YZgTPPhN/b86JX+jH7SPzQ==}
 
-  '@atcute/varint@2.0.2':
-    resolution: {integrity: sha512-/+hS1juMgnmf6eL6lICUkTw7wcGTo3I+Q0L1PI521mUz77rGSC6nXAUNKtvm2wYJpuWdEGq+GILGoYkOArn0TQ==}
+  '@atcute/varint@2.0.3':
+    resolution: {integrity: sha512-z+tnyZvNvdDLzfXP2ufY40stWeYBh5U7xs5LKWljSDtL2XenJHDXOBk1suQ8PTibW3Sk0yAejt14YY6VDP8PhA==}
 
   '@atproto-labs/did-resolver@0.4.0':
     resolution: {integrity: sha512-/fOkgshumV95mb41qGpNTnWXJZop9hvSnXIA3PNThYYB2zryvMGgA09ZYVrh2Jl/pTQtZShnwjo02g3EdPOXdA==}
@@ -2497,8 +2491,8 @@ packages:
   '@noble/secp256k1@1.7.2':
     resolution: {integrity: sha512-/qzwYl5eFLH8OWIecQWM31qld2g1NfjgylK+TNhqtaUKP37Nm+Y+z30Fjhw0Ct8p9yCQEm2N3W/AckdIb3SMcQ==}
 
-  '@noble/secp256k1@3.2.0':
-    resolution: {integrity: sha512-Z3ZAWOTxJ0EuTuZTi7Y69iK7GgrLHh8sgm45lVDhg/b3Nk1TpAiKhick2KkZisHuupeepSkyIydN/J459SdX1w==}
+  '@noble/secp256k1@3.3.0':
+    resolution: {integrity: sha512-CK4x4wbZ69I1EoRMb4gtKlRXUwcRliCyuXfdwv93zcj8a9Ghn0JO+Ro8DB8GF+b4wh8wQE7rD6/BMqSxg15VWQ==}
 
   '@nodelib/fs.scandir@2.1.5':
     resolution: {integrity: sha512-vq24Bq3ym5HEQm2NKCr3yXDwjc7vTsEThRDnkp2DK9p1uqLR+DHurm/NOTo0KG7HYHU7eppKZj3MyqYuMBf62g==}
@@ -5491,11 +5485,6 @@ packages:
     engines: {node: ^10 || ^12 || ^13.7 || ^14 || >=15.0.1}
     hasBin: true
 
-  nanoid@5.1.16:
-    resolution: {integrity: sha512-kVrnsrJqMR8+oLJnGEmSWw9BivK5mt7H3FZatVRjrc5wGqFYuBxX1yG7+A7Gi5AefkX6t/oCkizcQgpu0cY1dQ==}
-    engines: {node: ^18 || >=20}
-    hasBin: true
-
   nanoid@6.0.2:
     resolution: {integrity: sha512-hIvVOb9Qr1p/9CNNLOe0OlWvgx/ziTsVwKN/GDSsuArN2K0wDiafP3s0SWmsm7o2BdnyS8Z9Z64NFBUbn6ziBg==}
     engines: {node: ^22 || ^24 || >=26}
@@ -6739,6 +6728,14 @@ packages:
       typescript:
         optional: true
 
+  valibot@1.6.0:
+    resolution: {integrity: sha512-r8Cpu38zehdfONp8KbtWDDAFR3S3sklmSm0hAn61yC5WUKJvMr4LTds+c3kQqkjw4bKliHlo29doqZk0mbiTXQ==}
+    peerDependencies:
+      typescript: '>=5'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
   validate-npm-package-name@5.0.1:
     resolution: {integrity: sha512-OljLrQ9SQdOUqTaQxqL5dEfZWrXExyyWsozYlAWFawPVNuD83igl7uJD2RTkNMbniIYgt8l81eCJGIdQF7avLQ==}
     engines: {node: ^14.17.0 || ^16.13.0 || >=18.0.0}
@@ -7275,17 +7272,17 @@ snapshots:
     dependencies:
       '@atcute/lexicons': 3.0.0
 
-  '@atcute/bluesky@5.0.0(@atcute/lexicons@3.0.0)':
+  '@atcute/bluesky@5.0.2(@atcute/lexicons@3.0.0)':
     dependencies:
       '@atcute/atproto': 5.0.0(@atcute/lexicons@3.0.0)
       '@atcute/lexicons': 3.0.0
 
-  '@atcute/car@6.1.1(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)':
+  '@atcute/car@6.2.0(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)':
     dependencies:
       '@atcute/cbor': 2.3.8(@atcute/cid@2.5.0)
       '@atcute/cid': 2.5.0
       '@atcute/uint8array': 1.2.1
-      '@atcute/varint': 2.0.2
+      '@atcute/varint': 2.0.3
 
   '@atcute/cbor@2.3.8(@atcute/cid@2.5.0)':
     dependencies:
@@ -7300,76 +7297,76 @@ snapshots:
 
   '@atcute/client@6.0.0(@atcute/lexicons@3.0.0)(typescript@5.9.3)':
     dependencies:
-      '@atcute/identity': 3.0.0(@atcute/lexicons@3.0.0)(typescript@5.9.3)
+      '@atcute/identity': 3.0.1(@atcute/lexicons@3.0.0)(typescript@5.9.3)
       '@atcute/lexicons': 3.0.0
     transitivePeerDependencies:
       - typescript
 
   '@atcute/client@6.0.0(@atcute/lexicons@3.0.0)(typescript@6.0.3)':
     dependencies:
-      '@atcute/identity': 3.0.0(@atcute/lexicons@3.0.0)(typescript@6.0.3)
+      '@atcute/identity': 3.0.1(@atcute/lexicons@3.0.0)(typescript@6.0.3)
       '@atcute/lexicons': 3.0.0
     transitivePeerDependencies:
       - typescript
 
-  '@atcute/crypto@3.0.0':
+  '@atcute/crypto@3.1.0':
     dependencies:
       '@atcute/multibase': 1.2.5
       '@atcute/uint8array': 1.2.1
-      '@noble/secp256k1': 3.2.0
+      '@noble/secp256k1': 3.3.0
 
-  '@atcute/identity-resolver@3.0.0(@atcute/identity@3.0.0(@atcute/lexicons@3.0.0)(typescript@5.9.3))(@atcute/lexicons@3.0.0)(typescript@5.9.3)':
+  '@atcute/identity-resolver@3.0.1(@atcute/identity@3.0.1(@atcute/lexicons@3.0.0)(typescript@5.9.3))(@atcute/lexicons@3.0.0)(typescript@5.9.3)':
     dependencies:
-      '@atcute/identity': 3.0.0(@atcute/lexicons@3.0.0)(typescript@5.9.3)
+      '@atcute/identity': 3.0.1(@atcute/lexicons@3.0.0)(typescript@5.9.3)
       '@atcute/lexicons': 3.0.0
       '@atcute/util-fetch': 2.1.0(typescript@5.9.3)
-      valibot: 1.5.0(typescript@5.9.3)
+      valibot: 1.6.0(typescript@5.9.3)
     transitivePeerDependencies:
       - typescript
 
-  '@atcute/identity-resolver@3.0.0(@atcute/identity@3.0.0(@atcute/lexicons@3.0.0)(typescript@6.0.3))(@atcute/lexicons@3.0.0)(typescript@6.0.3)':
+  '@atcute/identity-resolver@3.0.1(@atcute/identity@3.0.1(@atcute/lexicons@3.0.0)(typescript@6.0.3))(@atcute/lexicons@3.0.0)(typescript@6.0.3)':
     dependencies:
-      '@atcute/identity': 3.0.0(@atcute/lexicons@3.0.0)(typescript@6.0.3)
+      '@atcute/identity': 3.0.1(@atcute/lexicons@3.0.0)(typescript@6.0.3)
       '@atcute/lexicons': 3.0.0
       '@atcute/util-fetch': 2.1.0(typescript@6.0.3)
-      valibot: 1.5.0(typescript@6.0.3)
+      valibot: 1.6.0(typescript@6.0.3)
     transitivePeerDependencies:
       - typescript
 
-  '@atcute/identity@3.0.0(@atcute/lexicons@3.0.0)(typescript@5.9.3)':
+  '@atcute/identity@3.0.1(@atcute/lexicons@3.0.0)(typescript@5.9.3)':
     dependencies:
       '@atcute/lexicons': 3.0.0
-      valibot: 1.5.0(typescript@5.9.3)
+      valibot: 1.6.0(typescript@5.9.3)
     transitivePeerDependencies:
       - typescript
 
-  '@atcute/identity@3.0.0(@atcute/lexicons@3.0.0)(typescript@6.0.3)':
+  '@atcute/identity@3.0.1(@atcute/lexicons@3.0.0)(typescript@6.0.3)':
     dependencies:
       '@atcute/lexicons': 3.0.0
-      valibot: 1.5.0(typescript@6.0.3)
+      valibot: 1.6.0(typescript@6.0.3)
     transitivePeerDependencies:
       - typescript
 
   '@atcute/lexicon-doc@4.0.0(@atcute/lexicons@3.0.0)(typescript@5.9.3)':
     dependencies:
-      '@atcute/identity': 3.0.0(@atcute/lexicons@3.0.0)(typescript@5.9.3)
+      '@atcute/identity': 3.0.1(@atcute/lexicons@3.0.0)(typescript@5.9.3)
       '@atcute/lexicons': 3.0.0
       '@atcute/uint8array': 1.2.1
       '@atcute/util-text': 1.3.4
-      valibot: 1.5.0(typescript@5.9.3)
+      valibot: 1.6.0(typescript@5.9.3)
     transitivePeerDependencies:
       - typescript
 
-  '@atcute/lexicon-resolver@2.0.0(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/identity-resolver@3.0.0(@atcute/identity@3.0.0(@atcute/lexicons@3.0.0)(typescript@5.9.3))(@atcute/lexicons@3.0.0)(typescript@5.9.3))(@atcute/identity@3.0.0(@atcute/lexicons@3.0.0)(typescript@5.9.3))(@atcute/lexicon-doc@4.0.0(@atcute/lexicons@3.0.0)(typescript@5.9.3))(@atcute/lexicons@3.0.0)(typescript@5.9.3)':
+  '@atcute/lexicon-resolver@2.0.1(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/identity-resolver@3.0.1(@atcute/identity@3.0.1(@atcute/lexicons@3.0.0)(typescript@5.9.3))(@atcute/lexicons@3.0.0)(typescript@5.9.3))(@atcute/identity@3.0.1(@atcute/lexicons@3.0.0)(typescript@5.9.3))(@atcute/lexicon-doc@4.0.0(@atcute/lexicons@3.0.0)(typescript@5.9.3))(@atcute/lexicons@3.0.0)(typescript@5.9.3)':
     dependencies:
-      '@atcute/crypto': 3.0.0
-      '@atcute/identity': 3.0.0(@atcute/lexicons@3.0.0)(typescript@5.9.3)
-      '@atcute/identity-resolver': 3.0.0(@atcute/identity@3.0.0(@atcute/lexicons@3.0.0)(typescript@5.9.3))(@atcute/lexicons@3.0.0)(typescript@5.9.3)
+      '@atcute/crypto': 3.1.0
+      '@atcute/identity': 3.0.1(@atcute/lexicons@3.0.0)(typescript@5.9.3)
+      '@atcute/identity-resolver': 3.0.1(@atcute/identity@3.0.1(@atcute/lexicons@3.0.0)(typescript@5.9.3))(@atcute/lexicons@3.0.0)(typescript@5.9.3)
       '@atcute/lexicon-doc': 4.0.0(@atcute/lexicons@3.0.0)(typescript@5.9.3)
       '@atcute/lexicons': 3.0.0
-      '@atcute/repo': 2.0.0(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/lexicons@3.0.0)
+      '@atcute/repo': 3.0.0(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/crypto@3.1.0)
       '@atcute/util-fetch': 2.1.0(typescript@5.9.3)
-      valibot: 1.5.0(typescript@5.9.3)
+      valibot: 1.6.0(typescript@5.9.3)
     transitivePeerDependencies:
       - '@atcute/cbor'
       - '@atcute/cid'
@@ -7383,59 +7380,52 @@ snapshots:
       '@standard-schema/spec': 1.1.0
       esm-env: 1.2.2
 
-  '@atcute/mst@1.1.1(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)':
-    dependencies:
-      '@atcute/cbor': 2.3.8(@atcute/cid@2.5.0)
-      '@atcute/cid': 2.5.0
-      '@atcute/uint8array': 1.2.1
-
   '@atcute/multibase@1.2.5':
     dependencies:
       '@atcute/uint8array': 1.2.1
 
-  '@atcute/oauth-browser-client@6.0.0(@atcute/identity-resolver@3.0.0(@atcute/identity@3.0.0(@atcute/lexicons@3.0.0)(typescript@6.0.3))(@atcute/lexicons@3.0.0)(typescript@6.0.3))(@atcute/lexicons@3.0.0)(typescript@6.0.3)':
+  '@atcute/oauth-browser-client@6.0.1(@atcute/identity-resolver@3.0.1(@atcute/identity@3.0.1(@atcute/lexicons@3.0.0)(typescript@6.0.3))(@atcute/lexicons@3.0.0)(typescript@6.0.3))(@atcute/lexicons@3.0.0)(typescript@6.0.3)':
     dependencies:
       '@atcute/client': 6.0.0(@atcute/lexicons@3.0.0)(typescript@6.0.3)
-      '@atcute/identity-resolver': 3.0.0(@atcute/identity@3.0.0(@atcute/lexicons@3.0.0)(typescript@6.0.3))(@atcute/lexicons@3.0.0)(typescript@6.0.3)
+      '@atcute/identity-resolver': 3.0.1(@atcute/identity@3.0.1(@atcute/lexicons@3.0.0)(typescript@6.0.3))(@atcute/lexicons@3.0.0)(typescript@6.0.3)
       '@atcute/lexicons': 3.0.0
-      '@atcute/oauth-crypto': 1.0.1(typescript@6.0.3)
+      '@atcute/oauth-crypto': 1.0.2(typescript@6.0.3)
       '@atcute/oauth-types': 1.1.0(typescript@6.0.3)
       nanoid: 6.0.2
     transitivePeerDependencies:
       - typescript
 
-  '@atcute/oauth-crypto@1.0.1(typescript@6.0.3)':
+  '@atcute/oauth-crypto@1.0.2(typescript@6.0.3)':
     dependencies:
       '@atcute/multibase': 1.2.5
       '@atcute/uint8array': 1.2.1
-      nanoid: 5.1.16
-      valibot: 1.5.0(typescript@6.0.3)
+      '@atcute/util-fetch': 2.1.0(typescript@6.0.3)
+      nanoid: 6.0.2
+      valibot: 1.6.0(typescript@6.0.3)
     transitivePeerDependencies:
       - typescript
 
   '@atcute/oauth-keyset@0.1.3(typescript@6.0.3)':
     dependencies:
-      '@atcute/oauth-crypto': 1.0.1(typescript@6.0.3)
+      '@atcute/oauth-crypto': 1.0.2(typescript@6.0.3)
     transitivePeerDependencies:
       - typescript
 
   '@atcute/oauth-types@1.1.0(typescript@6.0.3)':
     dependencies:
-      '@atcute/identity': 3.0.0(@atcute/lexicons@3.0.0)(typescript@6.0.3)
+      '@atcute/identity': 3.0.1(@atcute/lexicons@3.0.0)(typescript@6.0.3)
       '@atcute/lexicons': 3.0.0
       '@atcute/oauth-keyset': 0.1.3(typescript@6.0.3)
       valibot: 1.5.0(typescript@6.0.3)
     transitivePeerDependencies:
       - typescript
 
-  '@atcute/repo@2.0.0(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/lexicons@3.0.0)':
+  '@atcute/repo@3.0.0(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/crypto@3.1.0)':
     dependencies:
-      '@atcute/car': 6.1.1(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)
+      '@atcute/car': 6.2.0(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)
       '@atcute/cbor': 2.3.8(@atcute/cid@2.5.0)
       '@atcute/cid': 2.5.0
-      '@atcute/crypto': 3.0.0
-      '@atcute/lexicons': 3.0.0
-      '@atcute/mst': 1.1.1(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)
+      '@atcute/crypto': 3.1.0
       '@atcute/uint8array': 1.2.1
       '@mary-ext/ds-queue': 0.1.0
 
@@ -7463,7 +7453,7 @@ snapshots:
     dependencies:
       unicode-segmenter: 0.17.3
 
-  '@atcute/varint@2.0.2': {}
+  '@atcute/varint@2.0.3': {}
 
   '@atproto-labs/did-resolver@0.4.0':
     dependencies:
@@ -9740,7 +9730,7 @@ snapshots:
 
   '@noble/secp256k1@1.7.2': {}
 
-  '@noble/secp256k1@3.2.0': {}
+  '@noble/secp256k1@3.3.0': {}
 
   '@nodelib/fs.scandir@2.1.5':
     dependencies:
@@ -13068,8 +13058,6 @@ snapshots:
 
   nanoid@3.3.12: {}
 
-  nanoid@5.1.16: {}
-
   nanoid@6.0.2: {}
 
   napi-build-utils@2.0.0: {}
@@ -14525,6 +14513,14 @@ snapshots:
       typescript: 5.9.3
 
   valibot@1.5.0(typescript@6.0.3):
+    optionalDependencies:
+      typescript: 6.0.3
+
+  valibot@1.6.0(typescript@5.9.3):
+    optionalDependencies:
+      typescript: 5.9.3
+
+  valibot@1.6.0(typescript@6.0.3):
     optionalDependencies:
       typescript: 6.0.3
 
