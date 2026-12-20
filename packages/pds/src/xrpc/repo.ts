@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import { isDid } from "@atcute/lexicons/syntax";
+import { isCid, isDid } from "@atcute/lexicons/syntax";
 import { now as tidNow } from "@atcute/tid";
 import { AccountDurableObject } from "../account-do.js";
 import type { AppEnv, AuthedAppEnv } from "../types.js";
@@ -416,7 +416,8 @@ export async function putRecord(
 	accountDO: DurableObjectStub<AccountDurableObject>,
 ): Promise<Response> {
 	const body = await c.req.json();
-	const { repo, collection, rkey, record, validate } = body;
+	const { repo, collection, rkey, record, validate, swapRecord, swapCommit } =
+		body;
 
 	if (!repo || !collection || !rkey || !record) {
 		return c.json(
@@ -446,6 +447,16 @@ export async function putRecord(
 	});
 	if (scopeError) return scopeError;
 
+	if (
+		(swapRecord !== undefined && swapRecord !== null && !isCid(swapRecord)) ||
+		(swapCommit !== undefined && !isCid(swapCommit))
+	) {
+		return c.json(
+			{ error: "InvalidRequest", message: "Invalid swapRecord or swapCommit" },
+			400,
+		);
+	}
+
 	const validateChecked = checkValidateFlag(c, validate);
 	if (validateChecked instanceof Response) return validateChecked;
 
@@ -462,15 +473,38 @@ export async function putRecord(
 		throw err;
 	}
 
-	await promoteRecordBlobs(c, [validated.record]);
+	const conditional = swapRecord !== undefined || swapCommit !== undefined;
+	// A conditional write can lose the race after a Worker-side preflight.
+	// Pass a callback only for staged blobs, so text writes need no second RPC.
+	const promote =
+		conditional && c.env.BLOBS && extractJsonBlobCids(validated.record).length
+			? () => promoteRecordBlobs(c, [validated.record])
+			: undefined;
+	if (!conditional) await promoteRecordBlobs(c, [validated.record]);
 
 	try {
 		const result = await accountDO
 			.repo()
-			.putRecord(collection, rkey, validated.record, validated.status);
+			.putRecord(
+				collection,
+				rkey,
+				validated.record,
+				validated.status,
+				{ swapRecord, swapCommit },
+				promote,
+			);
 		pokeRelaysIfUnheard(c.env, accountDO);
 		return c.json(result);
 	} catch (err) {
+		if (err instanceof Error && err.message.startsWith("InvalidSwap:")) {
+			return c.json(
+				{
+					error: "InvalidSwap",
+					message: err.message.slice("InvalidSwap: ".length),
+				},
+				400,
+			);
+		}
 		const deactivatedError = checkAccountDeactivatedError(c, err);
 		if (deactivatedError) return deactivatedError;
 		const conflictError = checkRecordAlreadyExistsError(c, err);

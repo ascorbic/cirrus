@@ -415,6 +415,41 @@ describe("Blob Storage", () => {
 			expect(new Uint8Array(await after.arrayBuffer())).toEqual(bytes);
 		});
 
+		it("keeps staged blobs private when a conditional put is refused", async () => {
+			const blob = await uploadBlob(
+				new Uint8Array([83, 87, 65, 80]),
+				"application/octet-stream",
+			);
+			const rkey = crypto.randomUUID();
+			const put = (record: object) =>
+				worker.fetch(
+					new Request("http://pds.test/xrpc/com.atproto.repo.putRecord", {
+						method: "POST",
+						headers: {
+							"Content-Type": "application/json",
+							Authorization: `Bearer ${env.AUTH_TOKEN}`,
+						},
+						body: JSON.stringify({
+							repo: env.DID,
+							collection: "test.cirrus.blobRef",
+							rkey,
+							swapRecord: null,
+							record: { $type: "test.cirrus.blobRef", ...record },
+						}),
+					}),
+					env,
+				);
+			expect((await put({})).status).toBe(200);
+			expect((await put({ file: blob })).status).toBe(400);
+			const res = await worker.fetch(
+				new Request(
+					`http://pds.test/xrpc/com.atproto.sync.getBlob?did=${env.DID}&cid=${blob.ref.$link}`,
+				),
+				env,
+			);
+			expect(res.status).toBe(404);
+		});
+
 		it("promotes blobs referenced via putRecord", async () => {
 			const bytes = new Uint8Array([0x50, 0x55, 0x54, 0x52, 0x45, 0x43]);
 			const blob = await uploadBlob(bytes, "application/octet-stream");
@@ -429,7 +464,8 @@ describe("Blob Storage", () => {
 					body: JSON.stringify({
 						repo: env.DID,
 						collection: "test.cirrus.blobRef",
-						rkey: "putrecord-blob",
+						rkey: crypto.randomUUID(),
+						swapRecord: null,
 						record: { $type: "test.cirrus.blobRef", file: blob },
 					}),
 				}),
