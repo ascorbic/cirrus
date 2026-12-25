@@ -152,7 +152,7 @@ export class AccountDurableObject extends DurableObject<PDSEnv> {
 
 	/**
 	 * RPC facet: OAuth storage (codes, tokens, clients, PAR, nonces,
-	 * permission sets, WebAuthn challenges).
+	 * permission sets, space declarations, WebAuthn challenges).
 	 */
 	async authStore(): Promise<SqliteOAuthStorage> {
 		await this.ensureStorageInitialized();

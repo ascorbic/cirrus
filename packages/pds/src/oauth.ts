@@ -15,6 +15,7 @@ import {
 import type {
 	OAuthStorage,
 	LexiconPermissionSet,
+	LexiconSpace,
 	PermissionSetResolver,
 } from "@getcirrus/oauth-provider";
 import {
@@ -25,6 +26,7 @@ import {
 import { compare } from "bcryptjs";
 import type { PDSEnv } from "./types";
 import type { AccountDurableObject } from "./account-do";
+import type { CachedLexicon } from "./oauth-storage";
 import { getHandle } from "./xrpc/identity";
 import {
 	getAuthenticationOptions,
@@ -56,65 +58,111 @@ function getNetworkPermissionSetResolver(): PermissionSetResolver {
 }
 
 /**
- * Wrap the network-backed resolver in a DO-SQLite cache implementing
- * stale-while-revalidate semantics from the atproto permission spec
- * (24h soft / 90d hard). Stale-entry refreshes use the Workers global
- * `waitUntil` so they outlive the request that triggered them, and an
- * in-memory in-flight map ensures concurrent stale hits coalesce into a
- * single network fetch.
+ * In-flight network lookups, keyed by `${kind}:${nsid}`, so concurrent stale
+ * hits coalesce into a single fetch.
  *
  * Note: cirrus PDS is single-tenant per Worker isolate (one account DID
- * per deployment), so an NSID-keyed inflight map is correct — every
- * resolver call within an isolate targets the same `accountDO` and the
- * subsequent `savePermissionSet` writes to the right cache. If cirrus
- * ever becomes multi-tenant, this map needs to be keyed by `${did}:${nsid}`
- * or each observer needs to fan out their own save.
+ * per deployment), so a key without the DID is correct — every resolver
+ * call within an isolate targets the same `accountDO` and the subsequent
+ * save writes to the right cache. If cirrus ever becomes multi-tenant, this
+ * map needs the DID in its key or each observer needs to fan out their own
+ * save.
  */
-const inflightRefresh = new Map<string, Promise<LexiconPermissionSet | null>>();
+const inflightRefresh = new Map<string, Promise<unknown>>();
 
-function createCachedPermissionSetResolver(
-	accountDO: DurableObjectStub<AccountDurableObject>,
-): PermissionSetResolver {
-	const network = getNetworkPermissionSetResolver();
-	const fetchAndStore = (
-		nsid: string,
-	): Promise<LexiconPermissionSet | null> => {
-		const existing = inflightRefresh.get(nsid);
-		if (existing) return existing;
+/**
+ * Look a lexicon up through the account's cache with stale-while-revalidate
+ * semantics from the atproto permission spec (24h soft / 90d hard):
+ *
+ * - fresh: answered from the cache.
+ * - stale: answered from the cache at once, and refreshed with the Workers
+ *   global `waitUntil` so the refresh outlives the request. A failed
+ *   refresh is dropped and the entry kept; the next lookup retries.
+ * - missing or past the hard expiry: fetched, and a failure throws.
+ *
+ * Only lexicons of the kind asked for are stored. A fetch that resolves but
+ * finds another kind (`null`) is an answer from the lexicon's publisher, not
+ * an outage: it is not cached, and it evicts any entry cached before, so
+ * the next lookup sees `null` too instead of a stale entry for 90 days.
+ */
+function cachedLookup<T>(
+	key: string,
+	cache: {
+		get(): Promise<CachedLexicon<T> | null>;
+		save(lexicon: T): Promise<void>;
+		delete(): Promise<void>;
+	},
+	fetchLexicon: () => Promise<T | null>,
+): Promise<T | null> {
+	const fetchAndStore = (): Promise<T | null> => {
+		const existing = inflightRefresh.get(key);
+		if (existing) return existing as Promise<T | null>;
 		const p = (async () => {
 			try {
-				const fresh = await network.resolve(nsid);
-				if (fresh)
-					await accountDO
-						.authStore()
-						.savePermissionSet(nsid, fresh as LexiconPermissionSet);
+				const fresh = await fetchLexicon();
+				if (fresh) await cache.save(fresh);
+				else await cache.delete();
 				return fresh;
 			} finally {
-				inflightRefresh.delete(nsid);
+				inflightRefresh.delete(key);
 			}
 		})();
-		inflightRefresh.set(nsid, p);
+		inflightRefresh.set(key, p);
 		return p;
 	};
+	return (async () => {
+		const cached = await cache.get();
+		if (cached && !cached.stale) return cached.lexicon;
+		if (cached?.stale) {
+			waitUntil(
+				fetchAndStore().catch(() => {
+					// stale-while-revalidate: drop refresh errors silently;
+					// next request will retry.
+				}),
+			);
+			return cached.lexicon;
+		}
+		return fetchAndStore();
+	})();
+}
+
+/**
+ * Wrap the network-backed resolver in the account DO's SQLite cache (see
+ * {@link cachedLookup}), for permission sets and space type declarations
+ * alike. Caching declarations means a lexicon host outage only blocks
+ * space types this account hasn't fetched in 90 days, and the consent page
+ * and the grant read the same entry.
+ */
+export function createCachedPermissionSetResolver(
+	accountDO: DurableObjectStub<AccountDurableObject>,
+	network: PermissionSetResolver = getNetworkPermissionSetResolver(),
+): PermissionSetResolver {
+	const store = () => accountDO.authStore();
+	const resolveSpaceDeclaration =
+		network.resolveSpaceDeclaration?.bind(network);
 	return {
-		async resolve(nsid) {
-			const cached = await accountDO.authStore().getPermissionSet(nsid);
-			if (cached && !cached.stale) return cached.set;
-			if (cached?.stale) {
-				waitUntil(
-					fetchAndStore(nsid).catch(() => {
-						// stale-while-revalidate: drop refresh errors silently;
-						// next request will retry.
-					}),
-				);
-				return cached.set;
-			}
-			return fetchAndStore(nsid);
-		},
-		// Space type declarations resolve at consent and grant time only —
-		// low volume, so no DO cache layer.
-		resolveSpaceDeclaration: network.resolveSpaceDeclaration
-			? (nsid) => network.resolveSpaceDeclaration!(nsid)
+		resolve: (nsid) =>
+			cachedLookup<LexiconPermissionSet>(
+				`permission-set:${nsid}`,
+				{
+					get: () => store().getPermissionSet(nsid),
+					save: (set) => store().savePermissionSet(nsid, set),
+					delete: () => store().deletePermissionSet(nsid),
+				},
+				() => network.resolve(nsid),
+			),
+		resolveSpaceDeclaration: resolveSpaceDeclaration
+			? (nsid) =>
+					cachedLookup<LexiconSpace>(
+						`space:${nsid}`,
+						{
+							get: () => store().getSpaceDeclaration(nsid),
+							save: (declaration) =>
+								store().saveSpaceDeclaration(nsid, declaration),
+							delete: () => store().deleteSpaceDeclaration(nsid),
+						},
+						() => resolveSpaceDeclaration(nsid),
+					)
 			: undefined,
 	};
 }
@@ -167,7 +215,8 @@ export function getProvider(env: PDSEnv): ATProtoOAuthProvider {
 				handle: await getHandle(env, accountDO),
 			};
 		},
-		// DO-SQLite-cached permission-set resolver for `include:` scopes.
+		// DO-SQLite-cached resolver for `include:` permission sets and
+		// `space:` type declarations.
 		permissionSetResolver: createCachedPermissionSetResolver(accountDO),
 		// space: scopes parse and grant only when the spaces alpha is on.
 		spacesEnabled: env.SPACES_ENABLED === "true",

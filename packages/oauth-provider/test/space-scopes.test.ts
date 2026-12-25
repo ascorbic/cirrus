@@ -117,14 +117,45 @@ describe("finalizeSpaceScopes", () => {
 		expect(scope).not.toContain("some.other.collection");
 	});
 
-	it("survives a failing collection resolver", async () => {
-		const scope = await finalizeSpaceScopes("atproto space:app.bsky.group", {
+	it("refuses a scope asking for writes when its declaration can't be resolved", async () => {
+		// Without the declaration's collections the grant would allow no
+		// writes at all: the app could sign in but never write, and the user
+		// would have consented to more than the token allows.
+		const scope =
+			"atproto space:app.bsky.group?skey=self&action=read&action=create";
+		const refusal = await finalizeSpaceScopes(scope, {
 			userDid: did,
 			resolveSpaceCollections: async () => {
 				throw new Error("network down");
 			},
-		});
-		expect(scope).toContain(`authority=${did}`);
+		}).catch((e: unknown) => e);
+		expect(refusal).toBeInstanceOf(ScopeParseError);
+		expect((refusal as Error).message).toMatch(
+			/app\.bsky\.group.*network down/,
+		);
+		// A lexicon that isn't a space declaration has no collections either.
+		await expect(
+			finalizeSpaceScopes(scope, {
+				userDid: did,
+				resolveSpaceCollections: async () => null,
+			}),
+		).rejects.toThrow(ScopeParseError);
+	});
+
+	it("keeps a scope that needs no default collections when resolution fails", async () => {
+		const failing = async () => {
+			throw new Error("network down");
+		};
+		const read = await finalizeSpaceScopes(
+			"atproto space:app.bsky.group?action=read",
+			{ userDid: did, resolveSpaceCollections: failing },
+		);
+		expect(read).toContain(`authority=${did}`);
+		const explicit = await finalizeSpaceScopes(
+			"atproto space:app.bsky.group?collection=app.bsky.feed.post",
+			{ userDid: did, resolveSpaceCollections: failing },
+		);
+		expect(explicit).toContain("collection=app.bsky.feed.post");
 	});
 });
 

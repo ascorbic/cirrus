@@ -952,6 +952,76 @@ describe("OAuth Flow", () => {
 			);
 		});
 
+		it("rejects a space: scope asking for writes whose type declaration fails to resolve", async () => {
+			// The scope names no collections, so its writes depend on the
+			// declaration's. Granting it without them would sign the app in
+			// with a token that can't write anywhere in the space.
+			const localStorage = new InMemoryOAuthStorage();
+			const localResolver = new MockClientResolver({});
+			localResolver.registerClient(testClient);
+			const localProvider = new ATProtoOAuthProvider({
+				storage: localStorage,
+				issuer: "https://pds.example.com",
+				dpopRequired: true,
+				enablePAR: false,
+				clientResolver: localResolver,
+				getCurrentUser: async () => testUser,
+				verifyPasskey: async () => testUser,
+				spacesEnabled: true,
+				permissionSetResolver: {
+					resolve: async () => null,
+					resolveSpaceDeclaration: async () => {
+						throw new Error("no _lexicon record");
+					},
+				},
+			});
+
+			const verifier = generateCodeVerifier();
+			const challenge = await generateCodeChallenge(verifier);
+			const oauthParams = {
+				client_id: testClient.clientId,
+				redirect_uri: testClient.redirectUris[0]!,
+				response_type: "code",
+				code_challenge: challenge,
+				code_challenge_method: "S256",
+				state: "test-state",
+				scope:
+					"atproto space:com.example.box?skey=self&action=read&action=create",
+			};
+			const formData = new FormData();
+			for (const [key, value] of Object.entries(oauthParams)) {
+				formData.set(key, value);
+			}
+			formData.set("action", "allow");
+
+			const response = await localProvider.handleAuthorize(
+				new Request("https://pds.example.com/oauth/authorize", {
+					method: "POST",
+					body: formData,
+				}),
+			);
+			expect(response.status).toBe(302);
+			const location = new URL(response.headers.get("Location")!);
+			expect(location.searchParams.get("code")).toBeNull();
+			expect(location.searchParams.get("error")).toBe("invalid_scope");
+			expect(location.searchParams.get("error_description")).toMatch(
+				/com\.example\.box/,
+			);
+
+			// Approving with a passkey is refused the same way.
+			const passkey = await localProvider.handlePasskeyAuth(
+				new Request("https://pds.example.com/oauth/passkey-auth", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ response: {}, challenge: "c", oauthParams }),
+				}),
+			);
+			expect(passkey.status).toBe(400);
+			expect(((await passkey.json()) as { error: string }).error).toMatch(
+				/com\.example\.box/,
+			);
+		});
+
 		it("PAR rejects malformed granular scope", async () => {
 			const verifier = generateCodeVerifier();
 			const challenge = await generateCodeChallenge(verifier);
