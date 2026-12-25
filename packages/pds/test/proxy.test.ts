@@ -270,6 +270,60 @@ describe("XRPC Service Proxying", () => {
 			const data = await response.json();
 			expect(data).toEqual({ success: true });
 		});
+
+		// A did:web document may be served under any of the three media types
+		// the resolver asks for. api.tangled.org serves its document as
+		// `application/did+json`, which @atcute/identity-resolver refused before
+		// 2.0.3, so proxying to it failed with "DID not found".
+		it.each([
+			["application/did+json", "did-json.example.com"],
+			["application/did+ld+json", "did-ld-json.example.com"],
+		])(
+			"should resolve a DID document served as %s",
+			async (contentType, host) => {
+				vi.stubGlobal(
+					"fetch",
+					vi.fn((url: string | URL, init?: RequestInit) => {
+						const urlStr = url.toString();
+						if (urlStr === `https://${host}/.well-known/did.json`) {
+							return Promise.resolve(
+								new Response(
+									JSON.stringify({
+										"@context": ["https://www.w3.org/ns/did/v1"],
+										id: `did:web:${host}`,
+										service: [
+											{
+												id: "#indexer",
+												type: "ExampleIndexer",
+												serviceEndpoint: `https://${host}`,
+											},
+										],
+									}),
+									{ status: 200, headers: { "Content-Type": contentType } },
+								),
+							);
+						}
+						if (urlStr.startsWith(`https://${host}/xrpc/`)) {
+							return Promise.resolve(Response.json({ success: true }));
+						}
+						return originalFetch(url, init);
+					}),
+				);
+
+				const response = await worker.fetch(
+					new Request("http://pds.test/xrpc/com.example.indexer.getThing", {
+						headers: {
+							"atproto-proxy": `did:web:${host}#indexer`,
+							Authorization: `Bearer ${authToken}`,
+						},
+					}),
+					env,
+				);
+
+				expect(response.status).toBe(200);
+				expect(await response.json()).toEqual({ success: true });
+			},
+		);
 	});
 
 	describe("getFeed service auth", () => {
@@ -381,6 +435,57 @@ describe("XRPC Service Proxying", () => {
 				env,
 			);
 			expect(fetchMock).toHaveBeenCalledTimes(1);
+			expect(decodeJwtPayload(capturedAuth).aud).toBe("did:web:api.bsky.app");
+		});
+
+		// Feed generators are public records, so a space record URI is not a
+		// feed, even when its repo, collection and rkey name an owned feed
+		// generator record. @atcute/lexicons 3's parseResourceUri accepts space
+		// URIs, so feed resolution parses public URIs only and lets the AppView
+		// answer anything else, as it does for any feed it cannot resolve.
+		it("does not resolve a space record URI as a feed", async () => {
+			const rkey = "space-uri-feed";
+			const create = await worker.fetch(
+				new Request("http://pds.test/xrpc/com.atproto.repo.createRecord", {
+					method: "POST",
+					headers: {
+						Authorization: `Bearer ${authToken}`,
+						"Content-Type": "application/json",
+					},
+					body: JSON.stringify({
+						repo: env.DID,
+						collection: "app.bsky.feed.generator",
+						rkey,
+						record: {
+							$type: "app.bsky.feed.generator",
+							did: "did:web:local-feed.example.com",
+							displayName: "Local feed",
+							createdAt: new Date().toISOString(),
+						},
+					}),
+				}),
+				env,
+			);
+			expect(create.status).toBe(200);
+			let capturedAuth: string | null = null;
+			const fetchMock = vi.fn(
+				async (input: RequestInfo | URL, init?: RequestInit) => {
+					if (new URL(String(input)).hostname === "relay.invalid") {
+						return Response.json({});
+					}
+					capturedAuth = new Headers(init?.headers).get("Authorization");
+					return Response.json({ feed: [] });
+				},
+			);
+			vi.stubGlobal("fetch", fetchMock);
+			const feed = `at:space/${env.DID}/com.example.space/main/${env.DID}/app.bsky.feed.generator/${rkey}`;
+			await worker.fetch(
+				new Request(
+					`http://pds.test/xrpc/app.bsky.feed.getFeed?feed=${encodeURIComponent(feed)}`,
+					{ headers: { Authorization: `Bearer ${authToken}` } },
+				),
+				env,
+			);
 			expect(decodeJwtPayload(capturedAuth).aud).toBe("did:web:api.bsky.app");
 		});
 

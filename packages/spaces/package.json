@@ -18,14 +18,14 @@
 	},
 	"dependencies": {
 		"@atcute/cid": "^2.3.0",
-		"@atcute/lexicons": "^1.2.6",
+		"@atcute/lexicons": "^3.0.0",
 		"@atcute/tid": "^1.1.1",
 		"@atproto/crypto": "^0.5.9",
 		"@atproto/lex-cbor": "^0.1.11",
 		"@atproto/lex-data": "^0.1.11",
 		"@atproto/lex-json": "^0.1.11",
 		"@atproto/space": "^0.1.0",
-		"hono": "^4.11.3",
+		"hono": "^4.13.27",
 		"jose": "^5.2.0"
 	},
 	"devDependencies": {
