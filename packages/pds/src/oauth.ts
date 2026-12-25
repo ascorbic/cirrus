@@ -24,8 +24,8 @@ import {
 } from "@atcute/identity-resolver";
 import { compare } from "bcryptjs";
 import type { PDSEnv } from "./types";
-import type { AccountDurableObject } from "./account-do";
 import { getHandle } from "./xrpc/identity";
+import type { AccountStub } from "./rpc";
 import {
 	getAuthenticationOptions,
 	verifyPasskeyAuthentication,
@@ -73,7 +73,7 @@ function getNetworkPermissionSetResolver(): PermissionSetResolver {
 const inflightRefresh = new Map<string, Promise<LexiconPermissionSet | null>>();
 
 function createCachedPermissionSetResolver(
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): PermissionSetResolver {
 	const network = getNetworkPermissionSetResolver();
 	const fetchAndStore = (
@@ -84,10 +84,13 @@ function createCachedPermissionSetResolver(
 		const p = (async () => {
 			try {
 				const fresh = await network.resolve(nsid);
-				if (fresh)
-					await accountDO
-						.authStore()
-						.savePermissionSet(nsid, fresh as LexiconPermissionSet);
+				if (fresh) {
+					using authStore = accountDO.authStore();
+					await authStore.savePermissionSet(
+						nsid,
+						fresh as LexiconPermissionSet,
+					);
+				}
 				return fresh;
 			} finally {
 				inflightRefresh.delete(nsid);
@@ -98,7 +101,8 @@ function createCachedPermissionSetResolver(
 	};
 	return {
 		async resolve(nsid) {
-			const cached = await accountDO.authStore().getPermissionSet(nsid);
+			using authStore = accountDO.authStore();
+			const cached = await authStore.getPermissionSet(nsid);
 			if (cached && !cached.stale) return cached.set;
 			if (cached?.stale) {
 				waitUntil(
@@ -123,15 +127,16 @@ function createCachedPermissionSetResolver(
  * Get the OAuth provider for the given environment
  * Exported for use in auth middleware for token verification
  */
-export function getProvider(env: PDSEnv): ATProtoOAuthProvider {
+export function getProvider(env: PDSEnv): ATProtoOAuthProvider & Disposable {
 	const accountDO = getAccountDO(env);
 	// Pipelined stub: methods called on it are sent together with the
 	// authStore() call, so handing it out synchronously costs no extra
-	// round trip.
-	const storage: OAuthStorage = accountDO.authStore();
+	// round trip. Disposing the provider releases it, so callers hold the
+	// provider with `using`.
+	const storage: OAuthStorage & Disposable = accountDO.authStore();
 	const issuer = `https://${env.PDS_HOSTNAME}`;
 
-	return new ATProtoOAuthProvider({
+	const provider = new ATProtoOAuthProvider({
 		storage,
 		issuer,
 		dpopRequired: true,
@@ -172,10 +177,13 @@ export function getProvider(env: PDSEnv): ATProtoOAuthProvider {
 		// space: scopes parse and grant only when the spaces alpha is on.
 		spacesEnabled: env.SPACES_ENABLED === "true",
 	});
+	return Object.assign(provider, {
+		[Symbol.dispose]: () => storage[Symbol.dispose](),
+	});
 }
 
 // Module-level reference to getAccountDO for the exported getProvider function
-let getAccountDO: (env: PDSEnv) => DurableObjectStub<AccountDurableObject>;
+let getAccountDO: (env: PDSEnv) => AccountStub;
 
 /**
  * Create OAuth routes for the PDS
@@ -189,9 +197,7 @@ let getAccountDO: (env: PDSEnv) => DurableObjectStub<AccountDurableObject>;
  *
  * @param accountDOGetter Function to get the account DO stub
  */
-export function createOAuthApp(
-	accountDOGetter: (env: PDSEnv) => DurableObjectStub<AccountDurableObject>,
-) {
+export function createOAuthApp(accountDOGetter: (env: PDSEnv) => AccountStub) {
 	// Store reference for the exported getProvider function
 	getAccountDO = accountDOGetter;
 
@@ -199,13 +205,13 @@ export function createOAuthApp(
 
 	// OAuth server metadata
 	oauth.get("/.well-known/oauth-authorization-server", (c) => {
-		const provider = getProvider(c.env);
+		using provider = getProvider(c.env);
 		return provider.handleMetadata();
 	});
 
 	// JWKS endpoint (empty — Cirrus signs tokens with HS256)
 	oauth.get("/oauth/jwks", (c) => {
-		const provider = getProvider(c.env);
+		using provider = getProvider(c.env);
 		return provider.handleJwks();
 	});
 
@@ -252,37 +258,37 @@ export function createOAuthApp(
 </body>
 </html>`);
 		}
-		const provider = getProvider(c.env);
-		return provider.handleAuthorize(c.req.raw);
+		using provider = getProvider(c.env);
+		return await provider.handleAuthorize(c.req.raw);
 	});
 
 	oauth.post("/oauth/authorize", async (c) => {
-		const provider = getProvider(c.env);
-		return provider.handleAuthorize(c.req.raw);
+		using provider = getProvider(c.env);
+		return await provider.handleAuthorize(c.req.raw);
 	});
 
 	// Passkey authentication endpoint
 	oauth.post("/oauth/passkey-auth", async (c) => {
-		const provider = getProvider(c.env);
-		return provider.handlePasskeyAuth(c.req.raw);
+		using provider = getProvider(c.env);
+		return await provider.handlePasskeyAuth(c.req.raw);
 	});
 
 	// Token endpoint
 	oauth.post("/oauth/token", async (c) => {
-		const provider = getProvider(c.env);
-		return provider.handleToken(c.req.raw);
+		using provider = getProvider(c.env);
+		return await provider.handleToken(c.req.raw);
 	});
 
 	// Pushed Authorization Request endpoint
 	oauth.post("/oauth/par", async (c) => {
-		const provider = getProvider(c.env);
-		return provider.handlePAR(c.req.raw);
+		using provider = getProvider(c.env);
+		return await provider.handlePAR(c.req.raw);
 	});
 
 	// UserInfo endpoint (OpenID Connect)
 	// Returns user claims for the authenticated user
 	oauth.get("/oauth/userinfo", async (c) => {
-		const provider = getProvider(c.env);
+		using provider = getProvider(c.env);
 		const tokenData = await provider.verifyAccessToken(c.req.raw);
 
 		if (!tokenData) {
@@ -349,13 +355,15 @@ export function createOAuthApp(
 		// Try to revoke the token (RFC 7009 accepts both access and refresh tokens)
 		const accountDO = getAccountDO(c.env);
 
+		using authStore = accountDO.authStore();
+
 		// First try as access token
-		await accountDO.authStore().revokeToken(token);
+		await authStore.revokeToken(token);
 
 		// Also check if it's a refresh token and revoke the associated access token
-		const tokenData = await accountDO.authStore().getTokenByRefresh(token);
+		const tokenData = await authStore.getTokenByRefresh(token);
 		if (tokenData) {
-			await accountDO.authStore().revokeToken(tokenData.accessToken);
+			await authStore.revokeToken(tokenData.accessToken);
 		}
 
 		// Always return success (per RFC 7009)

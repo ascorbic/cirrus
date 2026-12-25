@@ -136,7 +136,7 @@ export async function requireAuth(
 
 	// Handle DPoP-bound OAuth tokens
 	if (auth.startsWith("DPoP ")) {
-		const provider = getProvider(c.env);
+		using provider = getProvider(c.env);
 
 		// Verify OAuth access token with DPoP proof
 		const tokenData = await provider.verifyAccessToken(c.req.raw);

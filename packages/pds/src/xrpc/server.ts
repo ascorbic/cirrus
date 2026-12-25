@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import { hash as bcryptHash } from "bcryptjs";
-import type { AccountDurableObject } from "../account-do";
+import type { AccountStub } from "../rpc";
 import { getHandle } from "./identity";
 import { createServiceJwt, getSigningKeypair } from "../service-auth";
 import { getProvider } from "../oauth";
@@ -52,7 +52,7 @@ export async function describeServer(c: Context<AppEnv>): Promise<Response> {
  */
 export async function createSession(
 	c: Context<AppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const body = await c.req.json<{
 		identifier: string;
@@ -86,7 +86,8 @@ export async function createSession(
 	// Try app password first if it matches the format
 	let usedAppPassword = false;
 	if (isAppPassword(password)) {
-		const appPasswords = await accountDO.account().getAppPasswordHashes();
+		using accountFacet = accountDO.account();
+		const appPasswords = await accountFacet.getAppPasswordHashes();
 		let matched = false;
 		for (const ap of appPasswords) {
 			const valid = await verifyPassword(password, ap.passwordHash);
@@ -135,7 +136,8 @@ export async function createSession(
 		tokenOptions,
 	);
 
-	const storedEmail = await accountDO.account().getEmail();
+	using accountFacet = accountDO.account();
+	const storedEmail = await accountFacet.getEmail();
 	const email = storedEmail || c.env.EMAIL;
 
 	return c.json({
@@ -154,7 +156,7 @@ export async function createSession(
  */
 export async function refreshSession(
 	c: Context<AppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const authHeader = c.req.header("Authorization");
 
@@ -204,7 +206,8 @@ export async function refreshSession(
 			tokenOptions,
 		);
 
-		const storedEmail = await accountDO.account().getEmail();
+		using accountFacet = accountDO.account();
+		const storedEmail = await accountFacet.getEmail();
 		const email = storedEmail || c.env.EMAIL;
 
 		return c.json({
@@ -242,7 +245,7 @@ export async function refreshSession(
  */
 export async function getSession(
 	c: Context<AppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const authHeader = c.req.header("Authorization");
 
@@ -257,7 +260,8 @@ export async function getSession(
 	}
 
 	const buildResponse = async () => {
-		const storedEmail = await accountDO.account().getEmail();
+		using accountFacet = accountDO.account();
+		const storedEmail = await accountFacet.getEmail();
 		const email = storedEmail || c.env.EMAIL;
 		return c.json({
 			handle: await getHandle(c.env, accountDO),
@@ -270,7 +274,7 @@ export async function getSession(
 
 	// OAuth DPoP-bound access tokens (RFC 9449)
 	if (authHeader.startsWith("DPoP ")) {
-		const provider = getProvider(c.env);
+		using provider = getProvider(c.env);
 		const tokenData = await provider.verifyAccessToken(c.req.raw);
 		if (!tokenData || tokenData.sub !== c.env.DID) {
 			return c.json(
@@ -360,20 +364,21 @@ export async function deleteSession(c: Context<AppEnv>): Promise<Response> {
  */
 export async function checkAccountStatus(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	try {
 		// Check if repo exists and get activation state
-		const status = await accountDO.repo().getStatus();
-		const active = await accountDO.repo().getActive();
+		using repoFacet = accountDO.repo();
+		const status = await repoFacet.getStatus();
+		const active = await repoFacet.getActive();
 
 		// Get counts for migration progress tracking
 		const [repoBlocks, indexedRecords, expectedBlobs, importedBlobs] =
 			await Promise.all([
-				accountDO.repo().countBlocks(),
-				accountDO.repo().countRecords(),
-				accountDO.repo().countExpectedBlobs(),
-				accountDO.repo().countImportedBlobs(),
+				repoFacet.countBlocks(),
+				repoFacet.countRecords(),
+				repoFacet.countExpectedBlobs(),
+				repoFacet.countImportedBlobs(),
 			]);
 
 		// Account is considered "activated" if it's currently active OR has content
@@ -445,10 +450,11 @@ export async function getServiceAuth(
  */
 export async function activateAccount(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	try {
-		await accountDO.repo().activateAccount();
+		using repoFacet = accountDO.repo();
+		await repoFacet.activateAccount();
 		return c.json({ success: true });
 	} catch (err) {
 		return c.json(
@@ -466,10 +472,11 @@ export async function activateAccount(
  */
 export async function deactivateAccount(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	try {
-		await accountDO.repo().deactivateAccount();
+		using repoFacet = accountDO.repo();
+		await repoFacet.deactivateAccount();
 		return c.json({ success: true });
 	} catch (err) {
 		return c.json(
@@ -507,7 +514,7 @@ export async function requestEmailConfirmation(
  */
 export async function updateEmail(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const body = await c.req.json<{ email: string }>();
 
@@ -521,7 +528,8 @@ export async function updateEmail(
 		);
 	}
 
-	await accountDO.account().setEmail(body.email);
+	using accountFacet = accountDO.account();
+	await accountFacet.setEmail(body.email);
 	return c.json({});
 }
 
@@ -531,10 +539,11 @@ export async function updateEmail(
  */
 export async function resetMigration(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	try {
-		const result = await accountDO.repo().resetMigration();
+		using repoFacet = accountDO.repo();
+		const result = await repoFacet.resetMigration();
 		return c.json(result);
 	} catch (err) {
 		const message = err instanceof Error ? err.message : "Unknown error";
@@ -567,7 +576,7 @@ export async function resetMigration(
  */
 export async function createAppPassword(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const body = await c.req.json<{ name: string }>();
 
@@ -584,7 +593,8 @@ export async function createAppPassword(
 	const name = body.name.trim();
 
 	// Check for duplicate names
-	const existing = await accountDO.account().listAppPasswords();
+	using accountFacet = accountDO.account();
+	const existing = await accountFacet.listAppPasswords();
 	if (existing.some((p) => p.name === name)) {
 		return c.json(
 			{
@@ -598,7 +608,7 @@ export async function createAppPassword(
 	const password = generateAppPassword();
 	const passwordHash = await bcryptHash(password, 10);
 
-	await accountDO.account().saveAppPassword(name, passwordHash);
+	await accountFacet.saveAppPassword(name, passwordHash);
 
 	return c.json({
 		name,
@@ -613,9 +623,10 @@ export async function createAppPassword(
  */
 export async function listAppPasswords(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
-	const passwords = await accountDO.account().listAppPasswords();
+	using accountFacet = accountDO.account();
+	const passwords = await accountFacet.listAppPasswords();
 	return c.json({
 		passwords: passwords.map((p) => ({
 			name: p.name,
@@ -643,7 +654,7 @@ export async function getAccountInviteCodes(
  */
 export async function revokeAppPassword(
 	c: Context<AuthedAppEnv>,
-	accountDO: DurableObjectStub<AccountDurableObject>,
+	accountDO: AccountStub,
 ): Promise<Response> {
 	const body = await c.req.json<{ name: string }>();
 
@@ -657,7 +668,8 @@ export async function revokeAppPassword(
 		);
 	}
 
-	const deleted = await accountDO.account().deleteAppPassword(body.name);
+	using accountFacet = accountDO.account();
+	const deleted = await accountFacet.deleteAppPassword(body.name);
 	if (!deleted) {
 		return c.json(
 			{
