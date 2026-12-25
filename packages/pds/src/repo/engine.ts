@@ -24,6 +24,11 @@ type RepoRecord = Record<string, unknown>;
 /** Sync 1.1 spec: at most 200 record operations per commit. */
 const MAX_OPS_PER_COMMIT = 200;
 
+export interface PutConditions {
+	swapRecord?: string | null;
+	swapCommit?: string;
+}
+
 export interface RepoEngineOpts {
 	storage: SqliteRepoStorage;
 	sequencer: Sequencer;
@@ -400,6 +405,8 @@ export class RepoEngine {
 		rkey: string,
 		record: unknown,
 		validationStatus?: ValidationStatus,
+		conditions?: PutConditions,
+		promote?: () => Promise<void>,
 	): Promise<{
 		uri: string;
 		cid: string;
@@ -412,6 +419,21 @@ export class RepoEngine {
 
 		const existingCid = await repo.data.get(`${collection}/${rkey}`);
 		const isUpdate = existingCid !== null;
+		// An explicit null means create only. Omission imposes no record condition.
+		if (
+			conditions?.swapRecord !== undefined &&
+			conditions.swapRecord !== (existingCid?.toString() ?? null)
+		) {
+			throw new Error("InvalidSwap: Record did not match swapRecord");
+		}
+		if (
+			conditions?.swapCommit !== undefined &&
+			conditions.swapCommit !== repo.cid.toString()
+		) {
+			throw new Error("InvalidSwap: Repository head did not match swapCommit");
+		}
+		// Let the Worker perform R2 I/O only after the preconditions succeed.
+		if (promote) await promote();
 
 		const normalizedRecord = jsonToLex(record as any) as RepoRecord;
 		const op: RecordWriteOp = isUpdate
