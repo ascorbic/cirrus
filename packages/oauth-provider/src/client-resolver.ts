@@ -9,6 +9,7 @@ import {
 	type OAuthClientMetadata,
 } from "@atproto/oauth-types";
 import type { ClientMetadata, OAuthStorage, JWK } from "./storage.js";
+import { isRegisteredRedirectUri } from "./redirect-uri.js";
 
 export type { OAuthClientMetadata };
 
@@ -269,7 +270,7 @@ export class ClientResolver {
 				);
 			}
 
-			return metadata.redirectUris.includes(redirectUri);
+			return isRegisteredRedirectUri(metadata.redirectUris, redirectUri);
 		} catch {
 			return false;
 		}
